@@ -166,6 +166,53 @@ object CallbackStore {
         return fail(lastWhy)
     }
 
+    // ---------- 🔕 이 번호 사용 안함 (v1.2.9) ----------
+    // kind: "memo" = 전화팝업(휴대폰·PC) · "cb" = 콜백문자 — 받기 전 알림은 그대로 와요
+    // 코디야 서버에 저장 → 고객 스토리 '사용 안함 번호' 탭에서 다시 켤 수 있어요 (휴대폰엔 목록을 기억해 둠)
+    fun blocked(c: Context, num: String, kind: String): Boolean {
+        val k = memoKey(num)
+        if (k.isEmpty()) return false
+        return (prefs(c).getStringSet("blk_$kind", emptySet()) ?: emptySet()).contains(k)
+    }
+
+    /** 토글을 누르면: 휴대폰에 바로 반영 → 서버에 저장 (백그라운드에서) → 서버 저장 성공 여부 */
+    fun setBlocked(c: Context, num: String, kind: String, on: Boolean, name: String = ""): Boolean {
+        val k = memoKey(num)
+        if (k.isEmpty()) return false
+        synchronized(this) {
+            val p = prefs(c)
+            val set = HashSet(p.getStringSet("blk_$kind", emptySet()) ?: emptySet())
+            if (on) set.add(k) else set.remove(k)
+            p.edit().putStringSet("blk_$kind", set).putLong("blk_at", System.currentTimeMillis()).apply()
+        }
+        val token = prefs(c).getString("token", null) ?: return false
+        return try {
+            val con = (URL(api(c) + "/v1/block/set").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; connectTimeout = 5000; readTimeout = 10000
+                setRequestProperty("Content-Type", "application/json")
+            }
+            val o = JSONObject().put("token", token).put("hash", k).put("kind", kind).put("on", on)
+                .put("num", digits(num)).put("name", name.ifEmpty { phoneName(c, num) })
+            con.outputStream.use { it.write(o.toString().toByteArray()) }
+            val res = (if (con.responseCode in 200..299) con.inputStream else con.errorStream)?.bufferedReader()?.readText() ?: ""
+            con.disconnect()
+            JSONObject(res).optBoolean("ok")
+        } catch (_: Exception) { false }
+    }
+
+    /** 서버 설정에 들어 있는 사용 안함 목록으로 맞추기 (방금 토글한 건 10초 동안 휴대폰 것 그대로) */
+    private fun syncBlocked(c: Context, j: JSONObject) {
+        val b = j.optJSONObject("block") ?: return
+        val p = prefs(c)
+        if (System.currentTimeMillis() - p.getLong("blk_at", 0L) < 10_000L) return
+        val e = p.edit()
+        for (kind in arrayOf("memo", "cb")) {
+            val a = b.optJSONArray(kind) ?: continue
+            e.putStringSet("blk_$kind", (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.toHashSet())
+        }
+        e.apply()
+    }
+
     fun memoCached(c: Context, key: String): JSONObject? =
         prefs(c).getString("memo_$key", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
 
@@ -276,6 +323,7 @@ object CallbackStore {
             val j = JSONObject(body)
             if (j.optBoolean("ok")) {
                 p.edit().putString("config", body).putLong("config_at", System.currentTimeMillis()).apply()
+                syncBlocked(c, j)
                 cacheImages(c, j)
                 j
             } else cachedConfig(c)

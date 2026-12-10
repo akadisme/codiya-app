@@ -192,6 +192,9 @@ class MainActivity : FlutterActivity() {
                 "psmsOpen" -> { // 📤 PC 문자 발송 설정
                     startActivity(Intent(this, kr.codiya.app.callback.PsmsActivity::class.java)); result.success(true)
                 }
+                "openCalls" -> { // 📞 v1.2.9 통화목록 (번호를 누르면 메모)
+                    startActivity(Intent(this, kr.codiya.app.callback.CallListActivity::class.java)); result.success(true)
+                }
                 "cardRegister" -> { // 📇 명함만 찍어서 등록
                     startActivity(Intent(this, kr.codiya.app.callback.CardActivity::class.java)); result.success(true)
                 }

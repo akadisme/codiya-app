@@ -131,6 +131,7 @@ object CallbackPopup {
         card.addView(text("콜백문자를 보내시겠습니까?", 19f, INK, true), lp(4f))
         val masked = CallbackStore.mask(num)
         card.addView(text(if (missed) "📵 부재중 전화 · $masked" else "📞 통화 종료 · $masked", 14.5f, MUTE), lp(4f))
+        if (num.length >= 8 && num != "01000000000") card.addView(MemoPopup.blockRow(c, num, "cb"), lp(10f)) // 🔕 이 번호 콜백문자 사용 안함
         if (hint) {
             card.addView(text("🎯 ${list[0].optString("title")} 홈페이지에서 온 전화예요", 13.5f, 0xFF1D7D5C.toInt(), true).apply {
                 background = round(0xFFE3F6EE.toInt(), 10f, c); setPadding(dp(c, 10f), dp(c, 6f), dp(c, 10f), dp(c, 6f))

@@ -157,18 +157,9 @@ object MemoPopup {
         }.start()
     }
 
-    /** 전화를 받았을 때: 통화 중 "📒 메모 보기·쓰기" 알림 */
-    fun onTalking(c: Context) {
-        val app = c.applicationContext
-        var num = pendNum
-        if (num.isEmpty()) {
-            val pp = CallbackStore.prefs(app)
-            val n = pp.getString("memo_pend", "") ?: ""
-            if (n.isNotEmpty() && System.currentTimeMillis() - pp.getLong("memo_pend_at", 0L) < 10 * 60_000L) num = n
-        }
-        if (num.isEmpty() || !enabled(app)) return
-        MemoNotify.showTalking(app, num)
-    }
+    /** 전화를 받았을 때: v1.2.9부터 통화 중 "📒 메모 보기·쓰기" 알림은 안 띄움 (메모는 끊은 뒤 전화팝업 · 앱 통화목록에서) */
+    @Suppress("UNUSED_PARAMETER")
+    fun onTalking(c: Context) { /* v1.2.9: 알림 없음 */ }
 
     /** 다른 곳(통화요약 자동 저장 등)에서 메모가 바뀌었을 때: 열려 있는 전화팝업 새로고침 */
     fun refresh(c: Context, key: String) {
@@ -229,6 +220,11 @@ object MemoPopup {
         pp.edit().remove("memo_pend").apply()
         if (num.isNotEmpty()) pp.edit().putString("sum_num", num).putLong("sum_at", System.currentTimeMillis()).apply() // 통화요약 자동 저장용
         if (key.isEmpty()) { MemoNotify.cancel(app); return }
+        if (CallbackStore.blocked(app, num, "memo")) { // 🔕 이 번호 전화팝업 사용 안함
+            MemoNotify.cancel(app)
+            CallbackStore.diag(app, "☎ 통화 끝 " + CallbackStore.mask(num) + " · 🔕 전화팝업 사용 안함 번호")
+            return
+        }
         main.post {
             if (curKey == key && root != null) { MemoNotify.cancel(app); load(app, num, key, call = false); return@post }
             val ok = runCatching { show(app, num, key) }
@@ -294,6 +290,7 @@ object MemoPopup {
         card.addView(head)
         cdTv = tv("", 12.5f, GOLD, true).apply { visibility = View.GONE }
         card.addView(cdTv, lp(6f))
+        card.addView(blockRow(c, num, "memo"), lp(6f))
 
         // 이름 고치기 (제목을 누르면 열림)
         val nr = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
@@ -538,6 +535,35 @@ object MemoPopup {
 
     private val attached = mutableListOf<View>()
 
+    /** 🔕 "이 번호 전화팝업/콜백문자 사용 안함" 토글 줄 (켜면 다음 전화부터 안 떠요 · 고객 스토리에서 다시 켜기) */
+    fun blockRow(c: Context, num: String, kind: String): View {
+        val row = LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = round(c, 0xFFF3F6F7.toInt(), 12f); setPadding(dp(c, 12f), dp(c, 4f), dp(c, 6f), dp(c, 4f))
+        }
+        val label = if (kind == "cb") "🔕 이 번호 콜백문자 사용 안함" else "🔕 이 번호 전화팝업 사용 안함"
+        row.addView(TextView(c).apply {
+            text = label; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f); setTextColor(0xFF3B4850.toInt()); typeface = Typeface.DEFAULT_BOLD
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw = android.widget.Switch(c).apply {
+            isChecked = CallbackStore.blocked(c, num, kind)
+            thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFFE5484D.toInt(), Color.WHITE))
+            trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFFF4A6A8.toInt(), 0xFFC5CCD6.toInt()))
+        }
+        sw.setOnCheckedChangeListener { _, on ->
+            val app = c.applicationContext
+            val what = if (kind == "cb") "콜백문자가" else "전화팝업이"
+            Toast.makeText(app, if (on) "🔕 다음부터 이 번호는 $what 안 떠요 · 고객 스토리 > 사용 안함 번호에서 다시 켤 수 있어요"
+                                else "🔔 이 번호도 다시 $what 떠요", Toast.LENGTH_LONG).show()
+            Thread {
+                val ok = CallbackStore.setBlocked(app, num, kind, on)
+                if (!ok) main.post { Toast.makeText(app, "서버에 저장하지 못했어요 (이 휴대폰에는 적용됐어요) · 인터넷을 확인해주세요", Toast.LENGTH_SHORT).show() }
+            }.start()
+        }
+        row.addView(sw)
+        return row
+    }
+
     /** 위쪽 반 메모 화면(MemoActivity)이 열리면: 이 창은 닫아서 두 개가 겹치지 않게 (적던 메모는 저장) */
     fun closeForActivity(c: Context) {
         main.post { if (root != null) { saveDraft(c.applicationContext); close(c.applicationContext) } }
@@ -596,6 +622,7 @@ object MemoPopup {
         part.addView(View(c).apply { setBackgroundColor(0xFFDDE3E6.toInt()) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 1f)).apply { topMargin = dp(c, 14f) })
         part.addView(tv("📨 콜백문자를 보내시겠습니까?", 16f, INK, true), lp(12f))
         part.addView(tv((if (missed) "📵 부재중 전화 · " else "📞 통화 종료 · ") + pretty(num), 13.5f, MUTE), lp(2f))
+        part.addView(blockRow(c, num, "cb"), lp(6f))
         if (hint) part.addView(tv("🎯 ${list[0].optString("title")} 홈페이지에서 온 전화예요", 13f, 0xFF1D7D5C.toInt(), true).apply {
             background = round(c, 0xFFE3F6EE.toInt(), 10f); setPadding(dp(c, 10f), dp(c, 5f), dp(c, 10f), dp(c, 5f))
         }, lp(8f))

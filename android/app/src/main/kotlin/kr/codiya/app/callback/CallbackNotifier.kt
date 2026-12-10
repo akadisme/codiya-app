@@ -47,6 +47,7 @@ object CallbackNotifier {
         if (!test) {
             if (missed && !cfg.optBoolean("missed")) { CallbackStore.diag(c, "$head · '부재중 전화에도 보내기'가 꺼져 있음"); return }
             if (!missed && !cfg.optBoolean("auto")) { CallbackStore.diag(c, "$head · 콜백문자 '사용 안함'"); return }
+            if (CallbackStore.blocked(c, num, "cb")) { CallbackStore.diag(c, "$head · 🔕 이 번호 콜백문자 사용 안함"); return }
             val h = CallbackStore.hash(num)
             if (!inTime(cfg)) { CallbackStore.diag(c, "$head · 알림 시간(${cfg.optString("time_from")}~${cfg.optString("time_to")})이 아님"); CallbackStore.queueLog(c, 0, num, if (missed) "missed" else "call", "skip_time"); return }
             if (cfg.optBoolean("dedupe") && CallbackStore.sentToday(c, h, cfg)) { CallbackStore.diag(c, "$head · 오늘 이미 보낸 번호 (하루 1번)"); CallbackStore.queueLog(c, 0, num, if (missed) "missed" else "call", "skip_dup"); return }

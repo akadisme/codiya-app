@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -223,6 +224,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         _openSettings();
       case 'callback':
         _openCallback();
+      case 'calls': // v1.2.9 📞 통화목록
+        CallbackBridge.call('openCalls');
     }
   }
 
@@ -237,7 +240,33 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       },
       child: Scaffold(
         body: SafeArea(
-          child: WebTab(key: _web, initialUrl: siteUrl, onAppLink: _appLink, onPageDone: _onPageDone),
+          child: Stack(
+            children: [
+              WebTab(key: _web, initialUrl: siteUrl, onAppLink: _appLink, onPageDone: _onPageDone),
+              // v1.2.9 📞 통화목록: 받은·부재중·건 전화를 보고 번호를 눌러 메모 (메모는 고객 스토리에 저장 → PC에서도 보여요)
+              if (Platform.isAndroid)
+                Positioned(
+                  left: 12,
+                  bottom: 16,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(99),
+                      onTap: () => CallbackBridge.call('openCalls'),
+                      child: Ink(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [Color(0xFF2CC2B0), Color(0xFF0AA394)]),
+                          borderRadius: BorderRadius.circular(99),
+                          boxShadow: const [BoxShadow(color: Color(0x330AA394), blurRadius: 10, offset: Offset(0, 4))],
+                        ),
+                        child: const Text('📞 통화목록', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

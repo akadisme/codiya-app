@@ -31,7 +31,7 @@ import java.lang.ref.WeakReference
  *  · 아래 절반은 비워서 전화 화면(받기 버튼)을 그대로 씀 + [📞 전화 받기] 버튼
  *  · 창이 아니라 앱 화면이라 에이닷 등 전화 화면 위에서도 열림
  */
-class MemoActivity : Activity() {
+open class MemoActivity : Activity() {
     companion object {
         private var cur: WeakReference<MemoActivity>? = null
         /** 통화가 끝나면 닫음 (적던 메모는 저장) → 끊은 뒤 전화팝업·콜백문자 화면으로 */
@@ -66,10 +66,15 @@ class MemoActivity : Activity() {
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
+    /** v1.2.9: 📞 통화목록에서 열면 전체 화면 메모 (통화가 끝나도 안 닫힘) */
+    private val full: Boolean get() = this is MemoFullActivity
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        cur = WeakReference(this)
-        MemoPopup.closeForActivity(this) // 끊은 뒤 전화팝업이 떠 있으면 닫기 (창이 2개 뜨지 않게)
+        if (!full) {
+            cur = WeakReference(this)
+            MemoPopup.closeForActivity(this) // 끊은 뒤 전화팝업이 떠 있으면 닫기 (창이 2개 뜨지 않게)
+        }
         num = intent.getStringExtra("num") ?: ""
         key = CallbackStore.memoKey(num)
         if (key.isEmpty()) { finish(); return }
@@ -169,7 +174,8 @@ class MemoActivity : Activity() {
             btns.addView(this, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, w).apply { rightMargin = dp(6f) })
         }
         btn("닫기", round(Color.WHITE, 12f), 0xFF3B4850.toInt(), 1f) { saveDraft(); finish() }
-        if (ringing()) answerBtn = btn("📞 전화 받기", grad(0xFF37C495.toInt(), 0xFF21A67A.toInt(), 12f), Color.WHITE, 1.3f) { answer() }
+        if (full) btn("💾 저장", grad(GOLD2, GOLD, 12f), Color.WHITE, 1.3f) { save() }
+        else if (ringing()) answerBtn = btn("📞 전화 받기", grad(0xFF37C495.toInt(), 0xFF21A67A.toInt(), 12f), Color.WHITE, 1.3f) { answer() }
         card.addView(btns, lp(10f))
 
         // 상태표시줄 아래부터 · 양옆·아래 여백을 둬서 전화 화면과 경계가 보이게
@@ -211,7 +217,7 @@ class MemoActivity : Activity() {
         val r = dp(22f).toFloat()
         // 명함이 있으면 명함 자리만큼 조금 길게 (아래 전화 받기 버튼은 보이게 화면의 2/3까지)
         val h = (resources.displayMetrics.heightPixels * (if (hasCard) 0.66 else if (atTop) 0.52 else 0.58)).toInt() + statusBar()
-        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, h)
+        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, if (full) ViewGroup.LayoutParams.MATCH_PARENT else h)
         window.setGravity(if (atTop) Gravity.TOP else Gravity.BOTTOM)
         cardView?.apply {
             background = GradientDrawable().apply {
@@ -232,6 +238,7 @@ class MemoActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (full) return
         MemoNotify.mute(this) // 메모 화면을 보고 있으면 위쪽 메모 알림은 그만 (이번 통화 동안)
     }
 

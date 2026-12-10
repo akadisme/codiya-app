@@ -12,6 +12,8 @@ import org.json.JSONObject
 /**
  * 📒 전화가 울릴 때 상단 알림으로 고객 메모 보여주기
  * (수신 화면이 다른 앱 창을 가려서, 받기 전에는 알림 배너로 · 끊은 뒤엔 전화팝업)
+ * v1.2.9: 알림은 알려주기만 — 눌러서 메모 쓰는 화면은 없앰 · 3초마다 다시 띄우던 것도 없앰 (깜빡임)
+ *         메모는 끊은 뒤 전화팝업 · 앱 통화목록에서
  */
 object MemoNotify {
     private const val CHANNEL = "call_memo"
@@ -105,8 +107,8 @@ object MemoNotify {
     fun startRinging(c: Context) {
         muted = false
         appCtx = c.applicationContext
-        ringing = true; ringStart = System.currentTimeMillis()
-        main.removeCallbacks(keep); main.postDelayed(keep, 3000)
+        ringing = false // v1.2.9: 다시 띄우지 않음 (한 번만 알려줘요)
+        main.removeCallbacks(keep)
     }
 
     fun stopRinging() {
@@ -148,13 +150,12 @@ object MemoNotify {
 
     private fun notify(c: Context, b0: NotificationCompat.Builder) {
         val b = b0
-            .setContentIntent(openIntent(c, curNum))
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setColor(0xFF0AA394.toInt())
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC) // 잠금화면에서도 내용 보이게
-            .setOnlyAlertOnce(!ringing) // 울리는 동안은 다시 띄울 때마다 화면 위에 보이게
+            .setOnlyAlertOnce(true) // v1.2.9: 내용이 채워져도 다시 튀어나오지 않게 (깜빡임 방지)
             .setAutoCancel(true)
             .setTimeoutAfter(60 * 60 * 1000L) // 긴 통화 중에도 쓸어내리면 보이게 (끊으면 전화팝업으로 바뀜)
         val n = b.build()

@@ -60,10 +60,14 @@ class CallListActivity : Activity() {
         // 머리
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE)
-            setPadding(dp(18f), dp(14f), dp(18f), dp(12f))
+            setPadding(dp(18f), sysBar("status_bar_height") + dp(18f), dp(18f), dp(12f)) // v1.2.12: 상태표시줄 아래로 띄움
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(tv("‹", 30f, INK, true).apply { setPadding(0, 0, dp(14f), dp(2f)); setOnClickListener { finish() } })
+        // v1.2.12: 뒤로가기 크게 (누르기 쉽게 동그란 버튼)
+        top.addView(tv("‹", 30f, INK, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, 0, dp(2f), dp(4f))
+            background = round(0xFFEEF2F3.toInt(), 99f); setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(dp(48f), dp(48f)).apply { rightMargin = dp(12f) })
         top.addView(tv("📞 통화목록", 20f, INK, true), LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(top)
         head.addView(tv("번호를 누르면 메모를 남길 수 있어요 · 메모는 고객 스토리에 저장돼 PC에서도 보여요", 13f, MUTE).apply { setLineSpacing(0f, 1.25f) },
@@ -84,7 +88,7 @@ class CallListActivity : Activity() {
         empty = tv("", 15f, MUTE).apply { gravity = Gravity.CENTER; setPadding(dp(24f), dp(40f), dp(24f), dp(24f)); setLineSpacing(0f, 1.4f); visibility = View.GONE }
         root.addView(empty, LinearLayout.LayoutParams(-1, -2))
         list = ListView(this).apply {
-            divider = null; setPadding(dp(12f), dp(8f), dp(12f), dp(24f)); clipToPadding = false
+            divider = null; setPadding(dp(12f), dp(8f), dp(12f), sysBar("navigation_bar_height") + dp(24f)); clipToPadding = false
             adapter = Adapter()
             setOnItemClickListener { _, _, pos, _ ->
                 val r = shown.getOrNull(pos) ?: return@setOnItemClickListener
@@ -98,6 +102,11 @@ class CallListActivity : Activity() {
     override fun onResume() {
         super.onResume()
         load()
+    }
+
+    private fun sysBar(name: String): Int {
+        val id = resources.getIdentifier(name, "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else dp(24f)
     }
 
     private fun allowed() = checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED

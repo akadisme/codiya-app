@@ -69,6 +69,13 @@ class CallListActivity : Activity() {
             background = round(0xFFEEF2F3.toInt(), 99f); setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(dp(48f), dp(48f)).apply { rightMargin = dp(12f) })
         top.addView(tv("📞 통화목록", 20f, INK, true), LinearLayout.LayoutParams(0, -2, 1f))
+        // v1.2.13: ➕ 새 번호 → 코디야 고객으로 추가 (고객 스토리 · 전화 오면 이름·메모가 떠요)
+        top.addView(tv("➕ 새 번호", 14f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(GOLD2, GOLD)).apply { cornerRadius = dp(99f).toFloat() }
+            setPadding(dp(16f), dp(10f), dp(16f), dp(10f))
+            setOnClickListener { addNew() }
+        })
         head.addView(top)
         head.addView(tv("번호를 누르면 메모를 남길 수 있어요 · 메모는 고객 스토리에 저장돼 PC에서도 보여요", 13f, MUTE).apply { setLineSpacing(0f, 1.25f) },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4f) })
@@ -102,6 +109,45 @@ class CallListActivity : Activity() {
     override fun onResume() {
         super.onResume()
         load()
+    }
+
+    /** ➕ 새 번호: 번호 · 이름 · 첫 메모 → 코디야 고객으로 저장 (고객 스토리에 들어가고 PC에서도 보여요) */
+    private fun addNew() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20f), dp(8f), dp(20f), 0) }
+        fun et(h: String, type: Int, lines: Int = 1) = android.widget.EditText(this).apply {
+            hint = h; inputType = type; setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            if (lines > 1) { minLines = lines; gravity = Gravity.TOP or Gravity.START } else setSingleLine(true)
+            box.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6f) })
+        }
+        val numEt = et("전화번호 (예: 010-1234-5678)", android.text.InputType.TYPE_CLASS_PHONE)
+        val nameEt = et("이름 (예: 김민수 34평)", android.text.InputType.TYPE_CLASS_TEXT)
+        val memoEt = et("첫 메모 (선택)", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE, 3)
+        val dlg = android.app.AlertDialog.Builder(this).setTitle("➕ 새 번호 저장")
+            .setMessage("코디야 고객으로 저장돼요. 이 번호로 전화가 오면 이름 · 메모가 떠요.")
+            .setView(box).setNegativeButton("취소", null).setPositiveButton("저장", null).create()
+        dlg.setOnShowListener {
+            dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val num = CallbackStore.digits(numEt.text.toString())
+                val key = CallbackStore.memoKey(num)
+                if (key.isEmpty()) { numEt.error = "번호를 정확히 넣어주세요"; return@setOnClickListener }
+                val name = nameEt.text.toString().trim()
+                val memo = memoEt.text.toString().trim()
+                if (name.isEmpty() && memo.isEmpty()) { nameEt.error = "이름이나 메모 중 하나는 넣어주세요"; return@setOnClickListener }
+                dlg.dismiss()
+                val app = applicationContext
+                android.widget.Toast.makeText(app, "저장 중…", android.widget.Toast.LENGTH_SHORT).show()
+                Thread {
+                    // 번호 전체를 같이 보내서 고객 스토리에 번호가 그대로 저장돼요
+                    val j = CallbackStore.memoAdd(app, key, num.replace(Regex("^[*#]\\d{3}"), ""), name.ifEmpty { null }, memo, "note")
+                    runOnUiThread {
+                        if (j == null) { android.widget.Toast.makeText(app, "저장하지 못했어요. 인터넷을 확인해주세요", android.widget.Toast.LENGTH_SHORT).show(); return@runOnUiThread }
+                        android.widget.Toast.makeText(app, "📒 " + (if (name.isNotEmpty()) name else MemoPopup.pretty(num)) + " 저장했어요", android.widget.Toast.LENGTH_SHORT).show()
+                        if (!isFinishing) startActivity(Intent(this, MemoFullActivity::class.java).putExtra("num", num))
+                    }
+                }.start()
+            }
+        }
+        dlg.show()
     }
 
     private fun sysBar(name: String): Int {

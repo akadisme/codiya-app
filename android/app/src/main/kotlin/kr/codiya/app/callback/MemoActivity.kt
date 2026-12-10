@@ -94,6 +94,24 @@ open class MemoActivity : Activity() {
         cardView = card
         // 항상 위쪽 반 (아래쪽 반은 전화 화면 그대로 → 받기 버튼 그대로 사용)
         place(atTop = true)
+        // v1.2.10 통화목록 메모: 아래쪽 반 화면 · 위 손잡이를 끌어서 크기 조절 (위쪽은 통화목록이 그대로 보임)
+        if (full) card.addView(tv("━━━  위아래로 끌어서 크기 조절  ━━━", 11.5f, 0xFF7A8A90.toInt(), true).apply {
+            gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(8f))
+            var startY = 0f; var startH = 0
+            setOnTouchListener { _, e ->
+                val sh = resources.displayMetrics.heightPixels
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { startY = e.rawY; startH = window.attributes.height.takeIf { it > 0 } ?: fullH() }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val nh = (startH - (e.rawY - startY)).toInt().coerceIn((sh * 0.30).toInt(), (sh * 0.95).toInt())
+                        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, nh)
+                    }
+                    android.view.MotionEvent.ACTION_UP -> CallbackStore.prefs(this@MemoActivity).edit()
+                        .putFloat("memo_full_h", window.attributes.height.toFloat() / sh).apply()
+                }
+                true
+            }
+        })
         val lp = { top: Float -> LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) } }
 
         // 머리: 이름(누르면 고치기) · 전체 번호
@@ -180,7 +198,7 @@ open class MemoActivity : Activity() {
 
         // 상태표시줄 아래부터 · 양옆·아래 여백을 둬서 전화 화면과 경계가 보이게
         val frame = android.widget.FrameLayout(this).apply {
-            setPadding(dp(8f), statusBar() + dp(6f), dp(8f), dp(8f))
+            setPadding(dp(8f), if (full) dp(6f) else statusBar() + dp(6f), dp(8f), dp(8f))
             clipToPadding = false
             addView(card, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
@@ -211,14 +229,16 @@ open class MemoActivity : Activity() {
     private var cardImg: android.widget.ImageView? = null
     private var cardHandle: TextView? = null
     private var hasCard = false
+    /** 통화목록 메모 높이 (처음엔 화면 반 · 끌어서 바꾼 크기는 기억) */
+    private fun fullH(): Int = (resources.displayMetrics.heightPixels * CallbackStore.prefs(this).getFloat("memo_full_h", 0.5f)).toInt()
     private fun cardH(): Int = (resources.displayMetrics.heightPixels * CallbackStore.prefs(this).getFloat("memo_card_h", 0.30f)).toInt()
 
     private fun place(atTop: Boolean) {
         val r = dp(22f).toFloat()
         // 명함이 있으면 명함 자리만큼 조금 길게 (아래 전화 받기 버튼은 보이게 화면의 2/3까지)
         val h = (resources.displayMetrics.heightPixels * (if (hasCard) 0.66 else if (atTop) 0.52 else 0.58)).toInt() + statusBar()
-        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, if (full) ViewGroup.LayoutParams.MATCH_PARENT else h)
-        window.setGravity(if (atTop) Gravity.TOP else Gravity.BOTTOM)
+        if (full) { window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, fullH()); window.setGravity(Gravity.BOTTOM) }
+        else { window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, h); window.setGravity(if (atTop) Gravity.TOP else Gravity.BOTTOM) }
         cardView?.apply {
             background = GradientDrawable().apply {
                 setColor(0xFFFFF4DC.toInt()) // 연한 금빛 바탕 → 전화 화면과 구분

@@ -90,8 +90,9 @@
         <activity
             android:name=".callback.MemoFullActivity"
             android:exported="false"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- 📤 PC 문자 발송: 보내는 동안 알림줄에 진행 상황 -->
         <service

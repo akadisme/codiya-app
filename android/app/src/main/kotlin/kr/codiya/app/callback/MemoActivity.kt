@@ -94,20 +94,16 @@ open class MemoActivity : Activity() {
         cardView = card
         // 항상 위쪽 반 (아래쪽 반은 전화 화면 그대로 → 받기 버튼 그대로 사용)
         place(atTop = true)
-        // v1.2.10 통화목록 메모: 아래쪽 반 화면 · 위 손잡이를 끌어서 크기 조절 (위쪽은 통화목록이 그대로 보임)
-        if (full) card.addView(tv("━━━  위아래로 끌어서 크기 조절  ━━━", 11.5f, 0xFF7A8A90.toInt(), true).apply {
-            gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(8f))
-            var startY = 0f; var startH = 0
+        // v1.2.11 통화목록 메모: 화면 가운데 창 · 위 손잡이 = 위아래로 옮기기 · 아래 손잡이 = 크기 조절
+        //  마지막 위치·크기를 기억 → 다른 번호를 열어도 같은 자리·크기로
+        if (full) card.addView(tv("☰  끌어서 위아래로 옮기기", 12f, 0xFF7A8A90.toInt(), true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(2f), 0, dp(10f))
+            var startY = 0f; var startTop = 0
             setOnTouchListener { _, e ->
-                val sh = resources.displayMetrics.heightPixels
                 when (e.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> { startY = e.rawY; startH = window.attributes.height.takeIf { it > 0 } ?: fullH() }
-                    android.view.MotionEvent.ACTION_MOVE -> {
-                        val nh = (startH - (e.rawY - startY)).toInt().coerceIn((sh * 0.30).toInt(), (sh * 0.95).toInt())
-                        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, nh)
-                    }
-                    android.view.MotionEvent.ACTION_UP -> CallbackStore.prefs(this@MemoActivity).edit()
-                        .putFloat("memo_full_h", window.attributes.height.toFloat() / sh).apply()
+                    android.view.MotionEvent.ACTION_DOWN -> { startY = e.rawY; startTop = window.attributes.y }
+                    android.view.MotionEvent.ACTION_MOVE -> setWin(startTop + (e.rawY - startY).toInt(), window.attributes.height)
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> saveWin()
                 }
                 true
             }
@@ -195,10 +191,22 @@ open class MemoActivity : Activity() {
         if (full) btn("💾 저장", grad(GOLD2, GOLD, 12f), Color.WHITE, 1.3f) { save() }
         else if (ringing()) answerBtn = btn("📞 전화 받기", grad(0xFF37C495.toInt(), 0xFF21A67A.toInt(), 12f), Color.WHITE, 1.3f) { answer() }
         card.addView(btns, lp(10f))
+        if (full) card.addView(tv("━━━  끌어서 크기 조절  ━━━", 12f, 0xFF7A8A90.toInt(), true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(10f), 0, dp(2f))
+            var startY = 0f; var startH = 0
+            setOnTouchListener { _, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { startY = e.rawY; startH = window.attributes.height }
+                    android.view.MotionEvent.ACTION_MOVE -> setWin(window.attributes.y, startH + (e.rawY - startY).toInt())
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> saveWin()
+                }
+                true
+            }
+        })
 
         // 상태표시줄 아래부터 · 양옆·아래 여백을 둬서 전화 화면과 경계가 보이게
         val frame = android.widget.FrameLayout(this).apply {
-            setPadding(dp(8f), if (full) dp(6f) else statusBar() + dp(6f), dp(8f), dp(8f))
+            setPadding(if (full) 0 else dp(8f), if (full) 0 else statusBar() + dp(6f), if (full) 0 else dp(8f), if (full) 0 else dp(8f))
             clipToPadding = false
             addView(card, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
@@ -229,15 +237,40 @@ open class MemoActivity : Activity() {
     private var cardImg: android.widget.ImageView? = null
     private var cardHandle: TextView? = null
     private var hasCard = false
-    /** 통화목록 메모 높이 (처음엔 화면 반 · 끌어서 바꾼 크기는 기억) */
-    private fun fullH(): Int = (resources.displayMetrics.heightPixels * CallbackStore.prefs(this).getFloat("memo_full_h", 0.5f)).toInt()
+    /** 통화목록 메모 창: 처음엔 가운데 · 화면의 60% / 옮기고 줄인 위치·크기는 기억 (모든 번호 같이) */
+    /** 상태표시줄 · 아래 버튼줄을 뺀 쓸 수 있는 높이 */
+    private fun usableH(): Int {
+        val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        val nav = if (id > 0) resources.getDimensionPixelSize(id) else dp(48f)
+        return resources.displayMetrics.heightPixels - statusBar() - nav
+    }
+    private fun setWin(top: Int, height: Int) {
+        val sh = usableH()
+        val h = height.coerceIn((sh * 0.30).toInt(), sh - dp(16f))
+        val y = top.coerceIn(dp(8f), (sh - h - dp(8f)).coerceAtLeast(dp(8f)))
+        val a = window.attributes
+        a.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        a.width = (resources.displayMetrics.widthPixels * 0.96).toInt(); a.height = h; a.y = y
+        window.attributes = a
+    }
+    private fun saveWin() {
+        val sh = usableH().toFloat()
+        CallbackStore.prefs(this).edit().putFloat("memo_win_y", window.attributes.y / sh).putFloat("memo_win_h", window.attributes.height / sh).apply()
+    }
+    private fun loadWin() {
+        val sh = usableH()
+        val p = CallbackStore.prefs(this)
+        val h = (sh * p.getFloat("memo_win_h", 0.60f)).toInt()
+        val y = if (p.contains("memo_win_y")) (sh * p.getFloat("memo_win_y", 0.2f)).toInt() else (sh - h) / 2
+        setWin(y, h)
+    }
     private fun cardH(): Int = (resources.displayMetrics.heightPixels * CallbackStore.prefs(this).getFloat("memo_card_h", 0.30f)).toInt()
 
     private fun place(atTop: Boolean) {
         val r = dp(22f).toFloat()
         // 명함이 있으면 명함 자리만큼 조금 길게 (아래 전화 받기 버튼은 보이게 화면의 2/3까지)
         val h = (resources.displayMetrics.heightPixels * (if (hasCard) 0.66 else if (atTop) 0.52 else 0.58)).toInt() + statusBar()
-        if (full) { window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, fullH()); window.setGravity(Gravity.BOTTOM) }
+        if (full) loadWin()
         else { window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, h); window.setGravity(if (atTop) Gravity.TOP else Gravity.BOTTOM) }
         cardView?.apply {
             background = GradientDrawable().apply {

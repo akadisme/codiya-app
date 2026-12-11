@@ -35,7 +35,7 @@ class CallListActivity : Activity() {
     private val MUTE = 0xFF5B6870.toInt()
     private val BG = 0xFFF5F7F8.toInt()
 
-    private data class Row(val num: String, val name: String, val type: Int, val date: Long, val dur: Long)
+    private data class Row(val num: String, val name: String, val type: Int, val date: Long, val dur: Long, var disp: String = "")
 
     private var all: List<Row> = emptyList()
     private var shown: List<Row> = emptyList()
@@ -88,6 +88,29 @@ class CallListActivity : Activity() {
             chips.add(ch)
             chipRow.addView(ch, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(6f) })
         }
+        // v1.2.20 🔍 검색: 이름 · 번호 · 초성(ㅇㅈㅎ) — 한 글자만 넣어도 그 글자가 들어간 건 다 나와요
+        val sb = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = round(0xFFF1F4F5.toInt(), 14f); setPadding(dp(14f), 0, dp(4f), 0)
+        }
+        sb.addView(tv("🔍", 15f, MUTE))
+        searchEt = android.widget.EditText(this).apply {
+            hint = "이름 · 번호 · 초성(예: ㅇㅈㅎ) 검색"; setSingleLine(true); background = null
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setPadding(dp(8f), dp(11f), dp(8f), dp(11f))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+                override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+                override fun afterTextChanged(e: android.text.Editable?) { clearBtn.visibility = if (e.isNullOrEmpty()) View.GONE else View.VISIBLE; refresh() }
+            })
+            setOnEditorActionListener { v, _, _ ->
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0); true
+            }
+        }
+        sb.addView(searchEt, LinearLayout.LayoutParams(0, -2, 1f))
+        clearBtn = tv("✕", 16f, MUTE, true).apply { setPadding(dp(12f), dp(8f), dp(12f), dp(8f)); visibility = View.GONE; setOnClickListener { searchEt.setText("") } }
+        sb.addView(clearBtn)
+        head.addView(sb, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12f) })
         head.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chipRow) },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12f) })
         root.addView(head)
@@ -150,6 +173,32 @@ class CallListActivity : Activity() {
         dlg.show()
     }
 
+    private lateinit var searchEt: android.widget.EditText
+    private lateinit var clearBtn: TextView
+    private val CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+    private fun cho(c: Char): Char = if (c in '가'..'힣') CHO[(c - '가') / 588] else c
+    /** 이름 안에 검색어가 이어져 있는지 — 글자 그대로 또는 초성(ㅇㅈㅎ · 오ㅈㅎ 처럼 섞어도) */
+    private fun nameHit(name: String, q: String): Boolean {
+        val n = name.replace(" ", "")
+        if (n.length < q.length) return false
+        for (i in 0..n.length - q.length) {
+            var ok = true
+            for (j in q.indices) {
+                val qc = q[j]; val nc = n[i + j]
+                if (qc == nc || qc.lowercaseChar() == nc.lowercaseChar()) continue
+                if (qc in CHO && cho(nc) == qc) continue
+                ok = false; break
+            }
+            if (ok) return true
+        }
+        return false
+    }
+    private fun hit(r: Row, q: String): Boolean {
+        val qd = q.filter { it.isDigit() }
+        if (qd.isNotEmpty() && qd.length == q.length && r.num.filter { it.isDigit() }.contains(qd)) return true
+        return nameHit(r.disp, q)
+    }
+
     private fun sysBar(name: String): Int {
         val id = resources.getIdentifier(name, "dimen", "android")
         return if (id > 0) resources.getDimensionPixelSize(id) else dp(24f)
@@ -171,13 +220,19 @@ class CallListActivity : Activity() {
                 contentResolver.query(CallLog.Calls.CONTENT_URI,
                     arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION),
                     null, null, CallLog.Calls.DATE + " DESC")?.use { cur ->
-                    while (cur.moveToNext() && out.size < 300) {
+                    while (cur.moveToNext() && out.size < 1000) { // v1.2.20: 검색용으로 더 많이
                         val num = CallbackStore.digits(cur.getString(0))
                         if (num.length < 8) continue
                         out.add(Row(num, cur.getString(1) ?: "", cur.getInt(2), cur.getLong(3), cur.getLong(4)))
                     }
                 }
             } catch (_: Exception) {}
+            val names = HashMap<String, String>()
+            for (r in out) r.disp = r.name.ifEmpty {
+                names.getOrPut(r.num) {
+                    CallbackStore.phoneName(this, r.num).ifEmpty { CallbackStore.memoCached(this, CallbackStore.memoKey(r.num))?.optString("name", "") ?: "" }
+                }
+            }
             runOnUiThread { if (!isFinishing) { all = out; refresh() } }
         }.start()
     }
@@ -199,10 +254,12 @@ class CallListActivity : Activity() {
                            else round(0xFFEEF2F3.toInt(), 99f)
             t.setTextColor(if (i == filter) Color.WHITE else 0xFF3B4850.toInt())
         }
-        shown = if (filter == 0) all else all.filter { kindOf(it.type) == filter }
+        val byKind = if (filter == 0) all else all.filter { kindOf(it.type) == filter }
+        val q = if (::searchEt.isInitialized) searchEt.text.toString().replace(" ", "").replace("-", "") else ""
+        shown = if (q.isEmpty()) byKind else byKind.filter { hit(it, q) }
         (list.adapter as BaseAdapter).notifyDataSetChanged()
         if (allowed()) {
-            empty.text = if (all.isEmpty()) "통화기록이 없어요" else "이 종류의 통화가 없어요"
+            empty.text = if (all.isEmpty()) "통화기록이 없어요" else if (::searchEt.isInitialized && searchEt.text.isNotBlank()) "'${searchEt.text.toString().trim()}' 검색 결과가 없어요" else "이 종류의 통화가 없어요"
             empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         } else empty.visibility = View.VISIBLE
     }
@@ -241,7 +298,7 @@ class CallListActivity : Activity() {
             }, LinearLayout.LayoutParams(dp(42f), dp(42f)).apply { rightMargin = dp(12f) })
             val mid = LinearLayout(this@CallListActivity).apply { orientation = LinearLayout.VERTICAL }
             val memo = CallbackStore.memoCached(this@CallListActivity, CallbackStore.memoKey(r.num))
-            val name = r.name.ifEmpty { CallbackStore.phoneName(this@CallListActivity, r.num) }.ifEmpty { memo?.optString("name", "") ?: "" }
+            val name = r.disp.ifEmpty { r.name.ifEmpty { CallbackStore.phoneName(this@CallListActivity, r.num) }.ifEmpty { memo?.optString("name", "") ?: "" } }
             mid.addView(tv(if (name.isNotEmpty()) name else MemoPopup.pretty(r.num), 16f, if (k == 2) 0xFFD93025.toInt() else INK, true).apply { maxLines = 1 })
             val sub = (if (name.isNotEmpty()) MemoPopup.pretty(r.num) + " · " else "") + whenText(r.date) +
                 (if (k == 2) " · 부재중" else durText(r.dur).let { if (it.isNotEmpty()) " · $it" else "" })

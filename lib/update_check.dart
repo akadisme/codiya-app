@@ -56,8 +56,10 @@ class UpdateCheck {
 
       if (!must) {
         final p = await SharedPreferences.getInstance();
-        if (p.getString('upd_seen') == latest) return; // 이 버전 안내는 이미 봤음
-        await p.setString('upd_seen', latest);
+        // v1.2.19: '나중에'를 눌러도 다음 날 앱을 열면 다시 알려줘요 (하루 한 번)
+        final today = '${now.year}-${now.month}-${now.day}';
+        if (p.getString('upd_seen') == '$latest@$today') return;
+        await p.setString('upd_seen', '$latest@$today');
       }
       if (!context.mounted) return;
       _showing = true;

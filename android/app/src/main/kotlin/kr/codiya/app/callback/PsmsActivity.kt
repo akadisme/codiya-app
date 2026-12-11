@@ -82,7 +82,7 @@ class PsmsActivity : Activity() {
     private fun toggle() {
         val on = PsmsService.on(this) && PsmsService.allowed(this)
         if (on) { save(false); return }
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
             .setTitle("PC 문자 발송을 켤까요?")
             .setMessage("PC 코디야에서 보낸 문자를 이 휴대폰 문자로 자동으로 보내요. 이 기능을 쓰려면 '문자 보내기' 권한이 필요해요. (문자함을 읽는 권한은 쓰지 않아요)")
             .setPositiveButton("동의하고 켜기") { _, _ ->

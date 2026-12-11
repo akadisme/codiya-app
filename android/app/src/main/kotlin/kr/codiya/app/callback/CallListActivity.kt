@@ -122,7 +122,7 @@ class CallListActivity : Activity() {
         val numEt = et("전화번호 (예: 010-1234-5678)", android.text.InputType.TYPE_CLASS_PHONE)
         val nameEt = et("이름 (예: 김민수 34평)", android.text.InputType.TYPE_CLASS_TEXT)
         val memoEt = et("첫 메모 (선택)", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE, 3)
-        val dlg = android.app.AlertDialog.Builder(this).setTitle("➕ 새 번호 저장")
+        val dlg = android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle("➕ 새 번호 저장")
             .setMessage("코디야 고객으로 저장돼요. 이 번호로 전화가 오면 이름 · 메모가 떠요.")
             .setView(box).setNegativeButton("취소", null).setPositiveButton("저장", null).create()
         dlg.setOnShowListener {

@@ -165,7 +165,7 @@ class CardActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return
-        android.app.AlertDialog.Builder(this).setTitle("📇 명함 등록")
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle("📇 명함 등록")
             .setMessage("AI가 명함의 이름·회사·전화번호를 읽어서 등록해요. 그 고객이 전화하면 받기 전에 명함이 떠요.")
             .setPositiveButton("📷 찍기 (여러 장 연속)") { _, _ -> camMode = true; Card.camera(this, REQ_CAM) }
             .setNegativeButton("🖼 사진 고르기") { _, _ -> Card.gallery(this, REQ_GAL) }
@@ -220,7 +220,7 @@ class CardActivity : Activity() {
         val et = android.widget.EditText(this).apply {
             hint = "010-0000-0000"; inputType = android.text.InputType.TYPE_CLASS_PHONE
         }
-        android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
             .setTitle("📇 번호를 못 읽었어요" + (if (name.isNotEmpty()) " ($name)" else ""))
             .setMessage("명함의 전화번호를 적어주세요")
             .setView(et)

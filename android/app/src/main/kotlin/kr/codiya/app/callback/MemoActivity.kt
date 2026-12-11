@@ -316,7 +316,7 @@ open class MemoActivity : Activity() {
     /** 📇 명함: 없으면 바로 찍기·고르기 / 있으면 크게 보기·다시 등록·삭제 */
     private fun cardMenu() {
         if (Card.bitmap(this, key) == null) { Card.pick(this); return }
-        android.app.AlertDialog.Builder(this).setTitle("📇 명함")
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle("📇 명함")
             .setItems(arrayOf("크게 보기", "다시 찍기·고르기", "명함 삭제")) { _, w ->
                 when (w) {
                     0 -> { CallbackStore.prefs(this).edit().putFloat("memo_card_h", 0.40f).apply(); cardImg?.layoutParams = cardImg?.layoutParams?.apply { height = cardH() }; render() }
@@ -420,7 +420,7 @@ open class MemoActivity : Activity() {
     }
 
     private fun delItem(id: Int) {
-        android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
             .setMessage("이 메모를 지울까요?")
             .setNegativeButton("취소", null)
             .setPositiveButton("삭제") { _, _ -> change(id, null) }

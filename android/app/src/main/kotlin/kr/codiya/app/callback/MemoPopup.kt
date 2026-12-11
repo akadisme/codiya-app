@@ -539,16 +539,18 @@ object MemoPopup {
     fun blockRow(c: Context, num: String, kind: String): View {
         val row = LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = round(c, 0xFFF3F6F7.toInt(), 12f); setPadding(dp(c, 12f), dp(c, 4f), dp(c, 6f), dp(c, 4f))
+            // v1.2.18: 잘 보이게 — 연한 주황 바탕 + 테두리
+            background = GradientDrawable().apply { setColor(0xFFFFF4E5.toInt()); cornerRadius = dp(c, 12f).toFloat(); setStroke(dp(c, 1.5f), 0xFFF5B25C.toInt()) }
+            setPadding(dp(c, 12f), dp(c, 6f), dp(c, 6f), dp(c, 6f))
         }
         val label = if (kind == "cb") "🔕 이 번호 콜백문자 사용 안함" else "🔕 이 번호 전화팝업 사용 안함"
         row.addView(TextView(c).apply {
-            text = label; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f); setTextColor(0xFF3B4850.toInt()); typeface = Typeface.DEFAULT_BOLD
+            text = label; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setTextColor(0xFF8A4B00.toInt()); typeface = Typeface.DEFAULT_BOLD
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val sw = android.widget.Switch(c).apply {
             isChecked = CallbackStore.blocked(c, num, kind)
-            thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFFE5484D.toInt(), Color.WHITE))
-            trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFFF4A6A8.toInt(), 0xFFC5CCD6.toInt()))
+            thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFFE5484D.toInt(), 0xFFFFFFFF.toInt()))
+            trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFFF4A6A8.toInt(), 0xFFF5B25C.toInt()))
         }
         sw.setOnCheckedChangeListener { _, on ->
             val app = c.applicationContext

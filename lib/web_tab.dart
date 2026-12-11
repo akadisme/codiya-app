@@ -112,6 +112,11 @@ class WebTabState extends State<WebTab> {
   NavigationDecision _decide(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null) return NavigationDecision.prevent;
+    // 앱 받기(apk · app.html)는 앱 화면 안에서 내려받을 수 없어서 바깥 인터넷(크롬 등)으로
+    if ((uri.scheme == 'http' || uri.scheme == 'https') && (uri.path.toLowerCase().endsWith('.apk') || uri.path.endsWith('/app.html'))) {
+      _openExternal(url);
+      return NavigationDecision.prevent;
+    }
     if (_inside.contains(uri.scheme)) return NavigationDecision.navigate;
     if (uri.scheme == 'codiya') {
       widget.onAppLink(uri);

@@ -170,7 +170,7 @@ open class MemoActivity : Activity() {
         histBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         // v1.2.14 통화목록 메모: 지난 메모 + 새 메모 칸을 한 스크롤 안에 → 창을 줄여도 [닫기][저장] · 크기 조절은 항상 보임
         val scrollBody = if (full) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(histBox) } else null
-        card.addView(ScrollView(this).apply { addView(scrollBody ?: histBox); isVerticalScrollBarEnabled = true },
+        card.addView(ScrollView(this).apply { addView(scrollBody ?: histBox); isVerticalScrollBarEnabled = true; isFillViewport = full },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8f) })
 
         // 새 메모
@@ -181,7 +181,10 @@ open class MemoActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
             background = round(Color.WHITE, 12f); setPadding(dp(12f), dp(9f), dp(12f), dp(9f))
         }
-        if (scrollBody != null) { memoEt.minLines = 3; scrollBody.addView(memoEt, lp(8f)) } else card.addView(memoEt, lp(8f))
+        // v1.2.15: 창을 늘리면 새 메모 칸도 같이 늘어나요 (남는 공간을 메모 칸이 채움)
+        if (scrollBody != null) { memoEt.minLines = 3; memoEt.maxLines = Int.MAX_VALUE
+            scrollBody.addView(memoEt, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8f) }) }
+        else card.addView(memoEt, lp(8f))
 
         // 버튼: 울릴 때 [닫기][📞 전화 받기] / 통화 중 [닫기] — 적은 메모는 닫기·끊기·나가기 때 자동 저장
         val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }

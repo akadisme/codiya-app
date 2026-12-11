@@ -252,9 +252,49 @@ class CallListActivity : Activity() {
                 background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(9f).toFloat(); setStroke(dp(1.2f), GOLD2) }
                 setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
             })
+            box.background = null; box.setPadding(0, 0, 0, 0)
+            // v1.2.14: 아랫줄 [📋 번호 복사] · 전화팝업 ON/OFF · 콜백문자 ON/OFF (끄면 이 번호는 그 창이 안 떠요)
+            val ctl = LinearLayout(this@CallListActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            ctl.addView(tv("📋 번호 복사", 12.5f, 0xFF3B4850.toInt(), true).apply {
+                background = round(0xFFEEF2F3.toInt(), 99f); setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
+                setOnClickListener {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("전화번호", MemoPopup.pretty(r.num)))
+                    android.widget.Toast.makeText(this@CallListActivity, "📋 " + MemoPopup.pretty(r.num) + " 복사했어요", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            })
+            ctl.addView(View(this@CallListActivity), LinearLayout.LayoutParams(0, 1, 1f))
+            fun sw(label: String, kind: String) {
+                ctl.addView(tv(label, 12.5f, MUTE, true), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6f) })
+                ctl.addView(android.widget.Switch(this@CallListActivity).apply {
+                    isFocusable = false; scaleX = 0.85f; scaleY = 0.85f
+                    isChecked = !CallbackStore.blocked(this@CallListActivity, r.num, kind)
+                    thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(GOLD, Color.WHITE))
+                    trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFF9FDDD4.toInt(), 0xFFC5CCD6.toInt()))
+                    setOnCheckedChangeListener { _, on ->
+                        val app = applicationContext
+                        val what = if (kind == "cb") "콜백문자가" else "전화팝업이"
+                        android.widget.Toast.makeText(app, if (on) "🔔 이 번호도 다시 $what 떠요" else "🔕 다음부터 이 번호는 $what 안 떠요", android.widget.Toast.LENGTH_SHORT).show()
+                        Thread {
+                            val ok = CallbackStore.setBlocked(app, r.num, kind, !on, name)
+                            if (!ok) runOnUiThread { android.widget.Toast.makeText(app, "서버에 저장하지 못했어요 (이 휴대폰에는 적용됐어요)", android.widget.Toast.LENGTH_SHORT).show() }
+                        }.start()
+                        notifyDataSetChanged()
+                    }
+                })
+            }
+            sw("전화팝업", "memo")
+            sw("콜백", "cb")
+            val card = LinearLayout(this@CallListActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                background = round(Color.WHITE, 16f); setPadding(dp(14f), dp(12f), dp(12f), dp(8f))
+                addView(box)
+                addView(ctl, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8f) })
+                setOnClickListener { startActivity(Intent(this@CallListActivity, MemoFullActivity::class.java).putExtra("num", r.num)) }
+            }
             return LinearLayout(this@CallListActivity).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(0, dp(4f), 0, dp(4f))
-                addView(box)
+                addView(card)
             }
         }
     }

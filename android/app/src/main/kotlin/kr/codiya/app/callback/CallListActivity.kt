@@ -150,9 +150,6 @@ class CallListActivity : Activity() {
         dlg.show()
     }
 
-    /** *281 · #31# 같은 앞자리(발신번호 표시 코드)를 뺀 번호 — 보기 · 복사용 */
-    private fun clean(n: String) = n.replace(Regex("^[*#]\\d{2,3}#?"), "")
-
     private fun sysBar(name: String): Int {
         val id = resources.getIdentifier(name, "dimen", "android")
         return if (id > 0) resources.getDimensionPixelSize(id) else dp(24f)
@@ -245,8 +242,8 @@ class CallListActivity : Activity() {
             val mid = LinearLayout(this@CallListActivity).apply { orientation = LinearLayout.VERTICAL }
             val memo = CallbackStore.memoCached(this@CallListActivity, CallbackStore.memoKey(r.num))
             val name = r.name.ifEmpty { CallbackStore.phoneName(this@CallListActivity, r.num) }.ifEmpty { memo?.optString("name", "") ?: "" }
-            mid.addView(tv(if (name.isNotEmpty()) name else MemoPopup.pretty(clean(r.num)), 16f, if (k == 2) 0xFFD93025.toInt() else INK, true).apply { maxLines = 1 })
-            val sub = (if (name.isNotEmpty()) MemoPopup.pretty(clean(r.num)) + " · " else "") + whenText(r.date) +
+            mid.addView(tv(if (name.isNotEmpty()) name else MemoPopup.pretty(r.num), 16f, if (k == 2) 0xFFD93025.toInt() else INK, true).apply { maxLines = 1 })
+            val sub = (if (name.isNotEmpty()) MemoPopup.pretty(r.num) + " · " else "") + whenText(r.date) +
                 (if (k == 2) " · 부재중" else durText(r.dur).let { if (it.isNotEmpty()) " · $it" else "" })
             mid.addView(tv(sub, 12.5f, MUTE).apply { maxLines = 1 }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2f) })
             box.addView(mid, LinearLayout.LayoutParams(0, -2, 1f))
@@ -262,8 +259,8 @@ class CallListActivity : Activity() {
                 background = round(0xFFEEF2F3.toInt(), 99f); setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
                 setOnClickListener {
                     val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("전화번호", MemoPopup.pretty(clean(r.num))))
-                    android.widget.Toast.makeText(this@CallListActivity, "📋 " + MemoPopup.pretty(clean(r.num)) + " 복사했어요", android.widget.Toast.LENGTH_SHORT).show()
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("전화번호", MemoPopup.pretty(r.num)))
+                    android.widget.Toast.makeText(this@CallListActivity, "📋 " + MemoPopup.pretty(r.num) + " 복사했어요", android.widget.Toast.LENGTH_SHORT).show()
                 }
             })
             ctl.addView(View(this@CallListActivity), LinearLayout.LayoutParams(0, 1, 1f))

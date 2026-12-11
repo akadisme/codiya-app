@@ -169,8 +169,7 @@ open class MemoActivity : Activity() {
         // 지난 메모 (드래그해서 끝까지)
         histBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         // v1.2.14 통화목록 메모: 지난 메모 + 새 메모 칸을 한 스크롤 안에 → 창을 줄여도 [닫기][저장] · 크기 조절은 항상 보임
-        val scrollBody = if (full) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(histBox) } else null
-        card.addView(ScrollView(this).apply { addView(scrollBody ?: histBox); isVerticalScrollBarEnabled = true; isFillViewport = full },
+        card.addView(ScrollView(this).apply { addView(histBox); isVerticalScrollBarEnabled = true },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8f) })
 
         // 새 메모
@@ -181,10 +180,9 @@ open class MemoActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
             background = round(Color.WHITE, 12f); setPadding(dp(12f), dp(9f), dp(12f), dp(9f))
         }
-        // v1.2.15: 창을 늘리면 새 메모 칸도 같이 늘어나요 (남는 공간을 메모 칸이 채움)
-        if (scrollBody != null) { memoEt.minLines = 3; memoEt.maxLines = Int.MAX_VALUE
-            scrollBody.addView(memoEt, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8f) }) }
-        else card.addView(memoEt, lp(8f))
+        // v1.2.17: 새 메모 칸 + [닫기][저장]은 아래에 붙어서 같이 움직여요 (창을 늘리고 줄이면 지난 메모 칸만 늘고 줄어요)
+        if (full) { memoEt.minLines = 3; memoEt.maxLines = 6 }
+        card.addView(memoEt, lp(8f))
 
         // 버튼: 울릴 때 [닫기][📞 전화 받기] / 통화 중 [닫기] — 적은 메모는 닫기·끊기·나가기 때 자동 저장
         val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -251,7 +249,9 @@ open class MemoActivity : Activity() {
     }
     private fun setWin(top: Int, height: Int) {
         val sh = usableH()
-        val h = height.coerceIn((sh * 0.40).toInt(), sh - dp(16f)) // v1.2.14: 너무 작아져 버튼이 가려지지 않게 40% 이상
+        // v1.2.17: 끝까지 줄여도 이름 · 새 메모 칸 · [닫기][저장] · 손잡이는 보이게
+        val minH = minOf(maxOf((sh * 0.36).toInt(), dp(400f)), sh - dp(16f))
+        val h = height.coerceIn(minH, sh - dp(16f))
         val y = top.coerceIn(dp(8f), (sh - h - dp(8f)).coerceAtLeast(dp(8f)))
         val a = window.attributes
         a.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL

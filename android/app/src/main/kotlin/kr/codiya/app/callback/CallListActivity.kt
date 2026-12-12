@@ -320,10 +320,25 @@ class CallListActivity : Activity() {
                     android.widget.Toast.makeText(this@CallListActivity, "📋 " + MemoPopup.pretty(r.num) + " 복사했어요", android.widget.Toast.LENGTH_SHORT).show()
                 }
             })
-            ctl.addView(View(this@CallListActivity), LinearLayout.LayoutParams(0, 1, 1f))
+            // v1.2.21 💬 콜백문자 보내기: 누르면 콜백문자 창이 떠서 바로 보낼 수 있어요
+            ctl.addView(tv("💬 콜백문자 보내기", 12.5f, Color.WHITE, true).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(GOLD2, GOLD)).apply { cornerRadius = dp(99f).toFloat() }
+                setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
+                setOnClickListener {
+                    val app = applicationContext
+                    android.widget.Toast.makeText(app, "💬 콜백문자 창을 여는 중…", android.widget.Toast.LENGTH_SHORT).show()
+                    Thread {
+                        val err = CallbackNotifier.manual(app, r.num)
+                        if (err != null) runOnUiThread { android.widget.Toast.makeText(app, err, android.widget.Toast.LENGTH_LONG).show() }
+                    }.start()
+                }
+            }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
+            // 아랫줄: 이 번호 창 띄우기 ON/OFF
+            val swRow = LinearLayout(this@CallListActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            swRow.addView(tv("이 번호 창 띄우기", 12.5f, MUTE), LinearLayout.LayoutParams(0, -2, 1f))
             fun sw(label: String, kind: String) {
-                ctl.addView(tv(label, 12.5f, MUTE, true), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6f) })
-                ctl.addView(android.widget.Switch(this@CallListActivity).apply {
+                swRow.addView(tv(label, 12.5f, MUTE, true), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6f) })
+                swRow.addView(android.widget.Switch(this@CallListActivity).apply {
                     isFocusable = false; scaleX = 0.85f; scaleY = 0.85f
                     isChecked = !CallbackStore.blocked(this@CallListActivity, r.num, kind)
                     thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(GOLD, Color.WHITE))
@@ -347,6 +362,7 @@ class CallListActivity : Activity() {
                 background = round(Color.WHITE, 16f); setPadding(dp(14f), dp(12f), dp(12f), dp(8f))
                 addView(box)
                 addView(ctl, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8f) })
+                addView(swRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4f) })
                 setOnClickListener { startActivity(Intent(this@CallListActivity, MemoFullActivity::class.java).putExtra("num", r.num)) }
             }
             return LinearLayout(this@CallListActivity).apply {

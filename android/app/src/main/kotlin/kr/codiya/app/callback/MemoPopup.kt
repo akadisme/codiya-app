@@ -267,8 +267,11 @@ object MemoPopup {
         cardBox = outer
         val card = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL } // 메모 부분
         memoPart = card
+        // v1.2.21: 맨 위 손잡이로 옮기기 (이름 부분은 눌러서 이름 고치기만)
+        val moveHandle = PopDrag.handle(c, "☰  끌어서 위아래로 옮기기")
+        outer.addView(moveHandle)
         outer.addView(card)
-        cbPart = null
+        cbPart = null; cbPreview = null
         fun tv(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(c).apply {
             text = s; setTextSize(TypedValue.COMPLEX_UNIT_SP, size); setTextColor(color); setLineSpacing(0f, 1.25f)
             if (bold) typeface = Typeface.DEFAULT_BOLD
@@ -313,9 +316,12 @@ object MemoPopup {
         val sc = ScrollView(c).apply { addView(histBox); isVerticalScrollBarEnabled = true }
         histScroll = sc
         val maxH = (c.resources.displayMetrics.heightPixels * 0.22).toInt()
-        body.addView(sc, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(c, 10f) })
-        sc.viewTreeObserver.addOnGlobalLayoutListener {
-            if (sc.height > maxH) sc.layoutParams = (sc.layoutParams as LinearLayout.LayoutParams).apply { height = maxH }
+        val savedHist = PopDrag.savedH(c, "pop_hist") // v1.2.21: 끌어서 바꾼 지난 메모 칸 높이 기억
+        body.addView(sc, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            if (savedHist > 0) savedHist else ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(c, 10f) })
+        if (savedHist <= 0) sc.viewTreeObserver.addOnGlobalLayoutListener {
+            if (sc.layoutParams.height == ViewGroup.LayoutParams.WRAP_CONTENT && sc.height > maxH)
+                sc.layoutParams = (sc.layoutParams as LinearLayout.LayoutParams).apply { height = maxH }
         }
         memoEt = EditText(c).apply {
             hint = "새 메모 (통화 내용·약속 등)\n키보드의 🎤 마이크를 누르면 말로 적을 수 있어요"; minLines = 5; maxLines = 10
@@ -338,6 +344,9 @@ object MemoPopup {
         btns.addView(save, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         body.addView(btns, lp(8f))
         card.addView(body)
+        val sizeHandle = PopDrag.handle(c, "━━━  끌어서 크기 조절  ━━━").apply { setPadding(0, dp(c, 10f), 0, dp(c, 2f)) }
+        outer.addView(sizeHandle)
+        bottomHandle = sizeHandle
 
         // 작게 보기 (한 줄 띠)
         smallTv = tv("", 14f, Color.WHITE, true).apply {
@@ -356,9 +365,13 @@ object MemoPopup {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(c, 28f)
+            y = PopDrag.savedY(c, "pop", dp(c, 28f)) // v1.2.21: 마지막 위치
         }
         params = p
+        moveHandle.setOnTouchListener(PopDrag.moveListener(c, r, p, "pop"))
+        // 크기: 메모 칸이 보이면 지난 메모 칸, 메모를 닫았으면 콜백문자 내용 칸
+        sizeHandle.setOnTouchListener(PopDrag.sizeListener(c, r, p, "pop_hist",
+            { histScroll?.takeIf { it.visibility == View.VISIBLE && it.isShown } ?: cbPreview?.takeIf { it.isShown } }, 40f, 0.55f))
 
         // 끌어서 위아래로 옮기기 (머리 · 작은 띠)
         var downY = 0f; var startY = 0; var moved = false
@@ -378,7 +391,6 @@ object MemoPopup {
                 else -> false
             }
         }
-        head.setOnTouchListener(drag)
         titles.setOnClickListener {
             if (data == null || data!!.has("_err")) { titleTv?.text = "📒 불러오는 중…"; load(c, curNum, curKey, call = false); return@setOnClickListener }
             // 이름 고치기 칸 열기/닫기
@@ -406,6 +418,7 @@ object MemoPopup {
         wm.addView(r, p)
         attached.add(r)
         root = r
+        r.post { PopDrag.keepIn(c, r, p) } // 기억한 위치가 화면 밖이면 안으로
         render(c)
         startCountdown(c)
     }
@@ -534,6 +547,8 @@ object MemoPopup {
     }
 
     private val attached = mutableListOf<View>()
+    private var bottomHandle: View? = null
+    private var cbPreview: View? = null
 
     /** 🔕 "이 번호 전화팝업/콜백문자 사용 안함" 토글 줄 (켜면 다음 전화부터 안 떠요 · 고객 스토리에서 다시 켜기) */
     fun blockRow(c: Context, num: String, kind: String): View {
@@ -578,7 +593,7 @@ object MemoPopup {
         attached.clear()
         val r = root ?: return
         runCatching { wm.removeView(r) }
-        root = null; curKey = ""; curNum = ""; data = null; cbPart = null; memoPart = null; cardBox = null
+        root = null; curKey = ""; curNum = ""; data = null; cbPart = null; memoPart = null; cardBox = null; cbPreview = null; bottomHandle = null
     }
 
     /** 메모 [닫기]: 적던 메모는 저장하고 메모 부분만 닫음 (아래 콜백문자가 있으면 그건 남김) */
@@ -659,12 +674,13 @@ object MemoPopup {
             addView(preview)
         }
         part.addView(ps, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 92f)).apply { topMargin = dp(c, 8f) })
+        cbPreview = ps
         part.addView(mmsTag, lp(4f))
         val btns = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
         val no = tv("닫기", 14.5f, 0xFF3B4850.toInt(), true).apply {
             gravity = Gravity.CENTER; background = round(c, 0xFFEEF2F3.toInt(), 12f); setPadding(0, dp(c, 11f), 0, dp(c, 11f))
             setOnClickListener {
-                outer.removeView(part); cbPart = null
+                outer.removeView(part); cbPart = null; cbPreview = null
                 if (memoPart?.visibility != View.VISIBLE) close(c)
             }
         }
@@ -686,8 +702,10 @@ object MemoPopup {
         btns.addView(no, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(c, 8f) })
         btns.addView(send, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f))
         part.addView(btns, lp(10f))
-        outer.addView(part)
+        val bh = bottomHandle
+        if (bh != null && bh.parent === outer) outer.addView(part, outer.indexOfChild(bh)) else outer.addView(part) // 크기 손잡이는 항상 맨 아래
         cbPart = part
         paint()
+        root?.let { rr -> params?.let { pp -> rr.postDelayed({ PopDrag.keepIn(c, rr, pp) }, 200) } } // 콜백이 붙어 길어지면 화면 안으로
     }
 }

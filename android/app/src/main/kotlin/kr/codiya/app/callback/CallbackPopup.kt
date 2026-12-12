@@ -76,7 +76,7 @@ object CallbackPopup {
             return
         }
         lateinit var root: View
-        root = buildCard(c, num, missed, list, hint, 0,
+        root = buildCard(c, num, missed, list, hint, 0, floating = true,
             onClose = { close(wm, root) }, // 닫기 → 다음 번호 창
             onSend = { t, body ->
                 // 창이 떠 있는 동안 문자앱 열기 (안드로이드 백그라운드 실행 규칙)
@@ -91,11 +91,20 @@ object CallbackPopup {
             })
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                    else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+        // v1.2.21: 화면을 덮지 않는 떠 있는 창 (전화팝업과 비슷한 크기) · 손잡이로 옮기기·크기 조절 · 마지막 위치·크기 기억
+        val w = minOf(c.resources.displayMetrics.widthPixels, dp(c, 460f))
         val params = WindowManager.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, type,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT
-        )
+            w, ViewGroup.LayoutParams.WRAP_CONTENT, type,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = PopDrag.savedY(c, "cbpop", (PopDrag.realH(c) * 0.22).toInt())
+        }
+        root.findViewWithTag<View>("pop_move")?.setOnTouchListener(PopDrag.moveListener(c, root, params, "cbpop"))
+        root.findViewWithTag<View>("pop_size")?.setOnTouchListener(PopDrag.sizeListener(c, root, params, "cbpop_prev",
+            { root.findViewWithTag<View>("pop_prev") }, 60f, 0.5f))
         wm.addView(root, params)
+        root.post { PopDrag.keepIn(c, root, params) }
         current = root
         root.requestFocus()
     }
@@ -103,7 +112,7 @@ object CallbackPopup {
     /** "콜백문자를 보내시겠습니까?" 창 화면 (화면 위 창 · 알림을 눌렀을 때 화면 둘 다 사용) */
     @SuppressLint("ClickableViewAccessibility")
     fun buildCard(c: Context, num: String, missed: Boolean, list: List<JSONObject>, hint: Boolean, initial: Int,
-                  onClose: () -> Unit, onSend: (JSONObject, String) -> Unit): View {
+                  floating: Boolean = false, onClose: () -> Unit, onSend: (JSONObject, String) -> Unit): View {
         var selected = initial.coerceIn(0, list.size - 1)
         val root = object : FrameLayout(c) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -111,12 +120,14 @@ object CallbackPopup {
                 return super.dispatchKeyEvent(event)
             }
         }
-        root.setBackgroundColor(0x99000000.toInt())
+        if (floating) root.setPadding(dp(c, 10f), dp(c, 6f), dp(c, 10f), dp(c, 14f)) // 그림자 자리
+        else root.setBackgroundColor(0x99000000.toInt())
         root.isFocusableInTouchMode = true
 
         val card = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
-            background = round(Color.WHITE, 24f, c)
+            background = if (floating) GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(c, 22f).toFloat(); setStroke(dp(c, 2f), GOLD2) }
+                         else round(Color.WHITE, 24f, c)
             setPadding(dp(c, 20f), dp(c, 20f), dp(c, 20f), dp(c, 16f))
             elevation = dp(c, 12f).toFloat()
             isClickable = true
@@ -127,6 +138,7 @@ object CallbackPopup {
         }
         val lp = { top: Float -> LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(c, top) } }
 
+        if (floating) card.addView(PopDrag.handle(c, "☰  끌어서 위아래로 옮기기").apply { tag = "pop_move" })
         card.addView(text("📨 콜백문자", 13f, GOLD, true))
         card.addView(text("콜백문자를 보내시겠습니까?", 19f, INK, true), lp(4f))
         val masked = CallbackStore.mask(num)
@@ -173,10 +185,15 @@ object CallbackPopup {
             setPadding(dp(c, 14f), dp(c, 12f), dp(c, 14f), dp(c, 12f))
             addView(preview)
         }
-        val maxH = (c.resources.displayMetrics.heightPixels * 0.36).toInt()
-        card.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(c, 12f) })
-        scroll.viewTreeObserver.addOnGlobalLayoutListener {
-            if (scroll.height > maxH) scroll.layoutParams = (scroll.layoutParams as LinearLayout.LayoutParams).apply { height = maxH }
+        // 떠 있는 창: 처음엔 전화팝업 아래 칸과 비슷한 높이 · 끌어서 바꾼 높이는 기억
+        val maxH = (c.resources.displayMetrics.heightPixels * (if (floating) 0.22 else 0.36)).toInt()
+        val savedPrev = if (floating) PopDrag.savedH(c, "cbpop_prev") else -1
+        if (floating) scroll.tag = "pop_prev"
+        card.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            if (savedPrev > 0) savedPrev else ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(c, 12f) })
+        if (savedPrev <= 0) scroll.viewTreeObserver.addOnGlobalLayoutListener {
+            if (scroll.layoutParams.height == ViewGroup.LayoutParams.WRAP_CONTENT && scroll.height > maxH)
+                scroll.layoutParams = (scroll.layoutParams as LinearLayout.LayoutParams).apply { height = maxH }
         }
 
         card.addView(mmsTag, lp(8f))
@@ -198,10 +215,16 @@ object CallbackPopup {
         btns.addView(send, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f))
         card.addView(btns, lp(16f))
         card.addView(text("문자앱이 열리면 전송 버튼을 한 번 더 눌러주세요", 12f, MUTE).apply { gravity = Gravity.CENTER }, lp(10f))
+        if (floating) card.addView(PopDrag.handle(c, "━━━  끌어서 크기 조절  ━━━").apply { tag = "pop_size"; setPadding(0, dp(c, 10f), 0, 0) })
 
-        val w = minOf(c.resources.displayMetrics.widthPixels - dp(c, 32f), dp(c, 440f))
-        root.addView(card, FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-        root.setOnTouchListener { _, _ -> true } // 바깥을 눌러도 닫히지 않게 (실수 방지)
+        if (floating) {
+            card.setPadding(dp(c, 18f), dp(c, 8f), dp(c, 18f), dp(c, 10f))
+            root.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        } else {
+            val w = minOf(c.resources.displayMetrics.widthPixels - dp(c, 32f), dp(c, 440f))
+            root.addView(card, FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            root.setOnTouchListener { _, _ -> true } // 바깥을 눌러도 닫히지 않게 (실수 방지)
+        }
         paint()
         return root
     }

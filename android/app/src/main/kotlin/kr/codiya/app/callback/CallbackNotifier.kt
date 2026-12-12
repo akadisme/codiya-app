@@ -71,6 +71,24 @@ object CallbackNotifier {
         fallback()
     }
 
+    /** v1.2.21 📞 통화목록 [💬 콜백문자 보내기]: 시간 · 하루 1번 · 사용 안함 설정과 상관없이 바로 창 띄우기
+     *  (백그라운드 스레드에서 부르기) → 못 띄우면 안내 문구, 띄우면 null */
+    fun manual(c: Context, num: String): String? {
+        val cfg = CallbackStore.fetchConfig(c) ?: CallbackStore.cachedConfig(c) ?: return "설정을 못 불러왔어요. 인터넷을 확인해주세요"
+        if (!cfg.optBoolean("linked", true)) return "앱에서 로그인해주세요"
+        if (cfg.has("allowed") && !cfg.optBoolean("allowed")) return "지금은 콜백문자를 쓸 수 없어요"
+        val tpls = cfg.optJSONArray("templates")
+        if (tpls == null || tpls.length() == 0) return "콜백 템플릿이 없어요 · 홈페이지 콜백문자에서 만들어 주세요"
+        val list = (0 until tpls.length()).map { tpls.getJSONObject(it) }
+        if (CallbackPopup.canShow(c) && CallbackPopup.show(c, num, false, list, false)) return null
+        val i = Intent(c, CallbackSendActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra("num", num); putExtra("missed", false); putExtra("hint", false); putExtra("sel", 0)
+            putExtra("list", org.json.JSONArray(list).toString())
+        }
+        return if (runCatching { c.startActivity(i) }.isSuccess) null else "콜백문자 창을 열지 못했어요"
+    }
+
     /** 알림줄 알림 (확인 창을 못 띄울 때 · 다른 번호 창을 보내는 중일 때) */
     fun notifyBar(c: Context, num: String, missed: Boolean, ordered: List<JSONObject>, hasHint: Boolean) {
         val top = ordered.first()

@@ -48,9 +48,7 @@ object CallbackNotifier {
             if (missed && !cfg.optBoolean("missed")) { CallbackStore.diag(c, "$head · '부재중 전화에도 보내기'가 꺼져 있음"); return }
             if (!missed && !cfg.optBoolean("auto")) { CallbackStore.diag(c, "$head · 콜백문자 '사용 안함'"); return }
             if (CallbackStore.blocked(c, num, "cb")) { CallbackStore.diag(c, "$head · 🔕 이 번호 콜백문자 사용 안함"); return }
-            val h = CallbackStore.hash(num)
-            if (!inTime(cfg)) { CallbackStore.diag(c, "$head · 알림 시간(${cfg.optString("time_from")}~${cfg.optString("time_to")})이 아님"); CallbackStore.queueLog(c, 0, num, if (missed) "missed" else "call", "skip_time"); return }
-            if (cfg.optBoolean("dedupe") && CallbackStore.sentToday(c, h, cfg)) { CallbackStore.diag(c, "$head · 오늘 이미 보낸 번호 (하루 1번)"); CallbackStore.queueLog(c, 0, num, if (missed) "missed" else "call", "skip_dup"); return }
+            // v1.2.22: 알림 시간 · 하루 1번 제한 없앰 — 보내기 싫은 번호는 📞 통화목록에서 콜백 끄기
         }
 
         // 방금 현장 홈페이지에서 전화 버튼을 누른 기록이 있으면 그 현장을 맨 앞에

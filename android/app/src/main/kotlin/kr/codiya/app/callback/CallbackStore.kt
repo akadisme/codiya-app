@@ -175,7 +175,7 @@ object CallbackStore {
         return (prefs(c).getStringSet("blk_$kind", emptySet()) ?: emptySet()).contains(k)
     }
 
-    /** 토글을 누르면: 휴대폰에 바로 반영 → 서버에 저장 (백그라운드에서) → 서버 저장 성공 여부 */
+    /** v1.2.22: 켜고 끄기는 📞 통화목록에서만 · 휴대폰 값이 우선 (서버는 PC 전화팝업 · 새 휴대폰 복원용으로만 저장) */
     fun setBlocked(c: Context, num: String, kind: String, on: Boolean, name: String = ""): Boolean {
         val k = memoKey(num)
         if (k.isEmpty()) return false
@@ -183,16 +183,26 @@ object CallbackStore {
             val p = prefs(c)
             val set = HashSet(p.getStringSet("blk_$kind", emptySet()) ?: emptySet())
             if (on) set.add(k) else set.remove(k)
-            p.edit().putStringSet("blk_$kind", set).putLong("blk_at", System.currentTimeMillis()).apply()
+            p.edit().putStringSet("blk_$kind", set).putBoolean("blk_local", true).apply()
         }
+        val ok = postBlock(c, k, kind, on, digits(num), name.ifEmpty { phoneName(c, num) })
+        if (!ok) synchronized(this) { // 못 보냈으면 다음에 다시 보내기
+            val p = prefs(c)
+            val q = try { org.json.JSONArray(p.getString("blk_pend", "[]")) } catch (_: Exception) { org.json.JSONArray() }
+            q.put(JSONObject().put("hash", k).put("kind", kind).put("on", on).put("num", digits(num)).put("name", name))
+            p.edit().putString("blk_pend", q.toString()).apply()
+        }
+        return ok
+    }
+
+    private fun postBlock(c: Context, k: String, kind: String, on: Boolean, num: String, name: String): Boolean {
         val token = prefs(c).getString("token", null) ?: return false
         return try {
             val con = (URL(api(c) + "/v1/block/set").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"; doOutput = true; connectTimeout = 5000; readTimeout = 10000
                 setRequestProperty("Content-Type", "application/json")
             }
-            val o = JSONObject().put("token", token).put("hash", k).put("kind", kind).put("on", on)
-                .put("num", digits(num)).put("name", name.ifEmpty { phoneName(c, num) })
+            val o = JSONObject().put("token", token).put("hash", k).put("kind", kind).put("on", on).put("num", num).put("name", name)
             con.outputStream.use { it.write(o.toString().toByteArray()) }
             val res = (if (con.responseCode in 200..299) con.inputStream else con.errorStream)?.bufferedReader()?.readText() ?: ""
             con.disconnect()
@@ -200,17 +210,27 @@ object CallbackStore {
         } catch (_: Exception) { false }
     }
 
-    /** 서버 설정에 들어 있는 사용 안함 목록으로 맞추기 (방금 토글한 건 10초 동안 휴대폰 것 그대로) */
+    /** 서버 목록은 이 휴대폰에서 아직 한 번도 안 바꿨을 때(새 휴대폰)만 가져오고, 못 보낸 변경은 다시 보내기 */
     private fun syncBlocked(c: Context, j: JSONObject) {
-        val b = j.optJSONObject("block") ?: return
         val p = prefs(c)
-        if (System.currentTimeMillis() - p.getLong("blk_at", 0L) < 10_000L) return
+        val pend = p.getString("blk_pend", "[]") ?: "[]"
+        if (pend != "[]") {
+            val q = try { org.json.JSONArray(pend) } catch (_: Exception) { org.json.JSONArray() }
+            val left = org.json.JSONArray()
+            for (i in 0 until q.length()) {
+                val o = q.optJSONObject(i) ?: continue
+                if (!postBlock(c, o.optString("hash"), o.optString("kind"), o.optBoolean("on"), o.optString("num"), o.optString("name"))) left.put(o)
+            }
+            p.edit().putString("blk_pend", left.toString()).apply()
+        }
+        if (p.getBoolean("blk_local", false)) return
+        val b = j.optJSONObject("block") ?: return
         val e = p.edit()
         for (kind in arrayOf("memo", "cb")) {
             val a = b.optJSONArray(kind) ?: continue
             e.putStringSet("blk_$kind", (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.toHashSet())
         }
-        e.apply()
+        e.putBoolean("blk_local", true).apply()
     }
 
     fun memoCached(c: Context, key: String): JSONObject? =

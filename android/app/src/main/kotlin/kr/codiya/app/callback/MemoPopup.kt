@@ -293,7 +293,6 @@ object MemoPopup {
         card.addView(head)
         cdTv = tv("", 12.5f, GOLD, true).apply { visibility = View.GONE }
         card.addView(cdTv, lp(6f))
-        card.addView(blockRow(c, num, "memo"), lp(6f))
 
         // 이름 고치기 (제목을 누르면 열림)
         val nr = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
@@ -609,6 +608,7 @@ object MemoPopup {
      * (어느 스레드에서 불러도 됨) → 붙였으면 true
      */
     fun attachCallback(c: Context, num: String, missed: Boolean, list: List<JSONObject>, hint: Boolean): Boolean {
+        if (true) return false // v1.2.22: 콜백문자는 항상 따로 뜨는 창 (전화팝업 · 콜백 창을 각각 옮기고 크기 조절)
         if (list.isEmpty()) return false
         val latch = java.util.concurrent.CountDownLatch(1)
         var ok = false

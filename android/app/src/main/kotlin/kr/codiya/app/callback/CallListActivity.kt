@@ -334,29 +334,47 @@ class CallListActivity : Activity() {
                 }
             }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
             // 아랫줄: 이 번호 창 띄우기 ON/OFF
-            val swRow = LinearLayout(this@CallListActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            swRow.addView(tv("이 번호 창 띄우기", 12.5f, MUTE), LinearLayout.LayoutParams(0, -2, 1f))
-            fun sw(label: String, kind: String) {
-                swRow.addView(tv(label, 12.5f, MUTE, true), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6f) })
-                swRow.addView(android.widget.Switch(this@CallListActivity).apply {
+            // v1.2.23: [전화팝업 사용/사용 안함] · [콜백문자 사용/사용 안함] — 이 줄을 눌러도 메모 창은 안 열려요
+            val swRow = LinearLayout(this@CallListActivity).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                isClickable = true // 빈 곳을 눌러도 메모 창이 열리지 않게
+            }
+            fun sw(what: String, kind: String) {
+                val box = LinearLayout(this@CallListActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(10f), 0, dp(2f), 0)
+                }
+                val on0 = !CallbackStore.blocked(this@CallListActivity, r.num, kind)
+                val lab = tv("", 13f, 0xFF3B4850.toInt(), true)
+                fun paint(on: Boolean) {
+                    lab.text = if (on) "$what 사용" else "$what 사용 안함"
+                    lab.setTextColor(if (on) 0xFF077A6F.toInt() else 0xFFD93025.toInt())
+                    box.background = round(if (on) 0xFFE3F6F2.toInt() else 0xFFFDECEC.toInt(), 99f)
+                }
+                val swv = android.widget.Switch(this@CallListActivity).apply {
                     isFocusable = false; scaleX = 0.85f; scaleY = 0.85f
-                    isChecked = !CallbackStore.blocked(this@CallListActivity, r.num, kind)
+                    isChecked = on0
                     thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(GOLD, Color.WHITE))
-                    trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFF9FDDD4.toInt(), 0xFFC5CCD6.toInt()))
+                    trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFF9FDDD4.toInt(), 0xFFE8A0A0.toInt()))
                     setOnCheckedChangeListener { _, on ->
+                        paint(on)
                         val app = applicationContext
-                        val what = if (kind == "cb") "콜백문자가" else "전화팝업이"
-                        android.widget.Toast.makeText(app, if (on) "🔔 이 번호도 다시 $what 떠요" else "🔕 다음부터 이 번호는 $what 안 떠요", android.widget.Toast.LENGTH_SHORT).show()
+                        val w2 = if (kind == "cb") "콜백문자가" else "전화팝업이"
+                        android.widget.Toast.makeText(app, if (on) "🔔 이 번호도 다시 $w2 떠요" else "🔕 다음부터 이 번호는 $w2 안 떠요", android.widget.Toast.LENGTH_SHORT).show()
                         Thread {
                             val ok = CallbackStore.setBlocked(app, r.num, kind, !on, name)
-                            if (!ok) runOnUiThread { android.widget.Toast.makeText(app, "서버에 저장하지 못했어요 (이 휴대폰에는 적용됐어요)", android.widget.Toast.LENGTH_SHORT).show() }
+                            if (!ok) runOnUiThread { android.widget.Toast.makeText(app, "서버에 저장하지 못했어요 (이 휴대폰에는 적용됐어요) · 인터넷이 되면 다시 보내요", android.widget.Toast.LENGTH_SHORT).show() }
                         }.start()
-                        notifyDataSetChanged()
                     }
-                })
+                }
+                paint(on0)
+                box.addView(lab)
+                box.addView(swv)
+                box.setOnClickListener { swv.toggle() } // 글자를 눌러도 켜고 꺼져요
+                swRow.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply { if (kind == "cb") leftMargin = dp(6f) })
             }
             sw("전화팝업", "memo")
-            sw("콜백", "cb")
+            sw("콜백문자", "cb")
             val card = LinearLayout(this@CallListActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 background = round(Color.WHITE, 16f); setPadding(dp(14f), dp(12f), dp(12f), dp(8f))

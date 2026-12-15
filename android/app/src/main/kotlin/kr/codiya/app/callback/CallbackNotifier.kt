@@ -38,7 +38,7 @@ object CallbackNotifier {
     /** 백그라운드에서 호출 */
     fun afterCall(c: Context, num: String, missed: Boolean, test: Boolean = false) {
         val head = (if (test) "테스트" else if (missed) "부재중" else "통화 끝남") + " " + CallbackStore.mask(num)
-        val cfg = CallbackStore.fetchConfig(c)
+        val cfg = if (test) CallbackStore.fetchConfig(c) else CallbackStore.configForCall(c) // [v1.2.24] 미리 받아 둔 설정으로 바로
         if (cfg == null) { CallbackStore.diag(c, "$head · 설정을 못 불러옴 (인터넷 확인 후 앱을 한 번 열어주세요)"); return }
         if (!cfg.optBoolean("linked", true)) { CallbackStore.diag(c, "$head · 홈페이지 로그인이 연결 안 됨 (앱에서 로그인해주세요)"); return }
         if (cfg.has("allowed") && !cfg.optBoolean("allowed")) { CallbackStore.diag(c, "$head · 광고계정 이관 해지로 사용 중지"); return }

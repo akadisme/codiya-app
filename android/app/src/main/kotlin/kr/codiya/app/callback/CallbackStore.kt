@@ -327,6 +327,22 @@ object CallbackStore {
     fun cachedConfig(c: Context): JSONObject? =
         prefs(c).getString("config", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
 
+    /** [v1.2.24] 전화가 올 때(울림 · 받음) 설정을 미리 받아 둠 → 끊으면 서버를 기다리지 않고 콜백문자 창을 바로 띄움 */
+    fun prefetchConfig(c: Context) {
+        val app = c.applicationContext
+        if (System.currentTimeMillis() - prefs(app).getLong("config_at", 0) < 15_000L) return // 방금 받았으면 또 안 받음
+        Thread { runCatching { fetchConfig(app) } }.start()
+    }
+
+    /** [v1.2.24] 이번 통화가 시작된 뒤(울리기 1분 전부터) 받아 둔 설정이 있으면 그걸 바로, 없으면 서버에서 */
+    fun configForCall(c: Context): JSONObject? {
+        val p = prefs(c)
+        val at = p.getLong("config_at", 0)
+        val start = p.getLong("ph_at", 0)
+        if (start > 0 && at >= start - 60_000L && System.currentTimeMillis() - at < 3 * 3600_000L) cachedConfig(c)?.let { return it }
+        return fetchConfig(c)
+    }
+
     /** 서버에서 새로 받기 (실패하면 저장된 것) — 반드시 백그라운드에서 호출 */
     fun fetchConfig(c: Context, timeoutMs: Int = 3500): JSONObject? {
         val p = prefs(c)

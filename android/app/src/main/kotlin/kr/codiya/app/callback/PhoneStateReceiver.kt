@@ -24,10 +24,13 @@ class PhoneStateReceiver : BroadcastReceiver() {
             if (inc.length >= 8) MemoPopup.onRinging(context, inc)
         }
         when (state) {
-            TelephonyManager.EXTRA_STATE_RINGING ->
+            TelephonyManager.EXTRA_STATE_RINGING -> {
                 if (ph == "talking") p.edit().putBoolean("ph_wait", true).apply() // 통화 중 대기 전화
                 else p.edit().putString("ph", "ringing").putLong("ph_at", now).apply()
+                CallbackStore.prefetchConfig(context) // [v1.2.24] 콜백문자 설정 미리 받아 두기
+            }
             TelephonyManager.EXTRA_STATE_OFFHOOK -> {
+                if (ph == "ringing") CallbackStore.prefetchConfig(context) // [v1.2.24] 받을 때 한 번 더 (울릴 때 인터넷이 안 됐으면)
                 MemoNotify.stopRinging() // 받으면 알림 다시 띄우기 멈춤
                 MemoPopup.onTalking(context) // 통화 중 "📒 메모 보기·쓰기" 알림
                 if (ph == "ringing") p.edit().putString("ph", "talking").apply()

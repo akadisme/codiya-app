@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -79,7 +83,9 @@ class WebTabState extends State<WebTab> {
         },
         onNavigationRequest: (req) => _decide(req.url),
       ))
-      ..setOnScrollPositionChange((c) => _scrollY = c.y);
+      ..setOnScrollPositionChange((c) => _scrollY = c.y)
+      // v1.2.25: 홈페이지 [이미지 저장] → 앱이 직접 갤러리에 저장 (크롬으로 나가지 않고 이 화면 그대로)
+      ..addJavaScriptChannel('CodiyaSave', onMessageReceived: (m) => _saveImage(m.message));
     _setup();
   }
 
@@ -92,6 +98,41 @@ class WebTabState extends State<WebTab> {
     } catch (_) {}
     await _c.setUserAgent('${ua ?? ''}${ver.isEmpty ? appUserAgentSuffix : ' CodiyaApp/$ver'}');
     await _c.loadRequest(Uri.parse(widget.initialUrl));
+  }
+
+  static const _save = MethodChannel('codiya/save');
+
+  void _snack(String t) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 3)));
+  }
+
+  /// {"url": 서버에 잠깐 올린 그림 주소, "name": 파일 이름} → 받아서 갤러리(사진 › Codiya)에 저장
+  Future<void> _saveImage(String msg) async {
+    String url = '', name = 'codiya.png';
+    try {
+      final j = jsonDecode(msg) as Map<String, dynamic>;
+      url = (j['url'] ?? '').toString();
+      name = (j['name'] ?? name).toString();
+    } catch (_) {}
+    if (!url.startsWith('http')) return;
+    _snack('사진을 저장하는 중…');
+    try {
+      final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
+      final ct = r.headers['content-type'] ?? '';
+      if (r.statusCode == 200 && r.bodyBytes.isNotEmpty && (ct.startsWith('image/') || ct.contains('octet-stream'))) {
+        final ok = await _save.invokeMethod<bool>('saveImage', {'bytes': r.bodyBytes, 'name': name}) ?? false;
+        if (ok) {
+          _snack('✅ 갤러리(사진 › Codiya)에 저장했어요');
+          return;
+        }
+      }
+    } catch (_) {}
+    // 앱에서 저장이 안 되는 휴대폰(안드로이드 9 이하 등)은 예전처럼 휴대폰 브라우저로 저장
+    _snack('브라우저가 열리면서 사진이 저장돼요');
+    await _launch(url);
   }
 
   Future<void> load(String url) => _c.loadRequest(Uri.parse(url));

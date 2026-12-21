@@ -141,6 +141,28 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // v1.2.25: 견적서·계약서 [이미지 저장] → 크롬을 열지 않고 앱이 바로 갤러리(사진 › Codiya)에 저장
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "codiya/save").setMethodCallHandler { call, result ->
+            if (call.method != "saveImage") { result.notImplemented(); return@setMethodCallHandler }
+            val bytes = call.argument<ByteArray>("bytes")
+            val name = (call.argument<String>("name") ?: "codiya.png").replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            if (bytes == null || bytes.isEmpty() || Build.VERSION.SDK_INT < 29) { result.success(false); return@setMethodCallHandler }
+            try {
+                val mime = if (name.lowercase().endsWith(".jpg") || name.lowercase().endsWith(".jpeg")) "image/jpeg" else "image/png"
+                val v = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, mime)
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Codiya")
+                    put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val r = contentResolver
+                val uri = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
+                if (uri == null) { result.success(false); return@setMethodCallHandler }
+                r.openOutputStream(uri)?.use { it.write(bytes) }
+                v.clear(); v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0); r.update(uri, v, null, null)
+                result.success(true)
+            } catch (e: Exception) { result.success(false) }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "codiya/callback").setMethodCallHandler { call, result ->
             when (call.method) {
                 "setDevice" -> {

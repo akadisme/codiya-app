@@ -264,13 +264,18 @@ object MemoPopup {
             elevation = dp(c, 10f).toFloat()
             setPadding(dp(c, 14f), dp(c, 12f), dp(c, 14f), dp(c, 12f))
         }
-        cardBox = outer
         val card = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL } // 메모 부분
         memoPart = card
         // v1.2.21: 맨 위 손잡이로 옮기기 (이름 부분은 눌러서 이름 고치기만)
         val moveHandle = PopDrag.handle(c, "☰  끌어서 위아래로 옮기기")
         outer.addView(moveHandle)
-        outer.addView(card)
+        // v1.2.26: 가로 화면처럼 높이가 낮으면 손잡이 사이 내용(메모 + 콜백문자)만 스크롤 · 버튼이 화면 밖으로 잘리지 않게
+        val mid = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        val midScroll = MaxScroll(c) { (PopDrag.bottomLimit(c) - PopDrag.topLimit(c) - dp(c, 90f)).coerceAtLeast(dp(c, 140f)) }
+        midScroll.addView(mid)
+        outer.addView(midScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        mid.addView(card)
+        cardBox = mid
         cbPart = null; cbPreview = null
         fun tv(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(c).apply {
             text = s; setTextSize(TypedValue.COMPLEX_UNIT_SP, size); setTextColor(color); setLineSpacing(0f, 1.25f)
@@ -312,7 +317,7 @@ object MemoPopup {
         val body = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
         bodyBox = body
         histBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        val sc = ScrollView(c).apply { addView(histBox); isVerticalScrollBarEnabled = true }
+        val sc = ScrollView(c).apply { addView(histBox); isVerticalScrollBarEnabled = true; isNestedScrollingEnabled = true }
         histScroll = sc
         val maxH = (c.resources.displayMetrics.heightPixels * 0.22).toInt()
         val savedHist = PopDrag.savedH(c, "pop_hist") // v1.2.21: 끌어서 바꾼 지난 메모 칸 높이 기억
@@ -359,7 +364,10 @@ object MemoPopup {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                    else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
         // 가로 100% (휴대폰 기종마다 화면 폭에 자동으로 맞춤)
-        val p = WindowManager.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, type,
+        // v1.2.26: 가로 화면에서는 너무 넓게 퍼지지 않게 가운데 520dp 까지
+        val dm = c.resources.displayMetrics
+        val pw = if (dm.widthPixels > dm.heightPixels) minOf(dm.widthPixels, dp(c, 520f)) else ViewGroup.LayoutParams.MATCH_PARENT
+        val p = WindowManager.LayoutParams(pw, ViewGroup.LayoutParams.WRAP_CONTENT, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
             PixelFormat.TRANSLUCENT).apply {
@@ -671,7 +679,7 @@ object MemoPopup {
         val ps = ScrollView(c).apply {
             background = round(c, 0xFFEEF0F3.toInt(), 14f)
             setPadding(dp(c, 12f), dp(c, 9f), dp(c, 12f), dp(c, 9f))
-            addView(preview)
+            addView(preview); isNestedScrollingEnabled = true
         }
         part.addView(ps, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 92f)).apply { topMargin = dp(c, 8f) })
         cbPreview = ps

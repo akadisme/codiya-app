@@ -97,3 +97,11 @@ object PopDrag {
         }
     }
 }
+
+/** v1.2.26: 가로 화면처럼 높이가 낮을 때 넘치는 부분만 스크롤 (버튼 글자가 잘리지 않게) · 높이가 넉넉하면 보통 화면 그대로 */
+class MaxScroll(c: android.content.Context, private val maxPx: () -> Int) : android.widget.ScrollView(c) {
+    init { isVerticalScrollBarEnabled = true; isFillViewport = false }
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, android.view.View.MeasureSpec.makeMeasureSpec(maxPx().coerceAtLeast(1), android.view.View.MeasureSpec.AT_MOST))
+    }
+}

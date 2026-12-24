@@ -216,6 +216,25 @@ object CallbackPopup {
         card.addView(text("문자앱이 열리면 전송 버튼을 한 번 더 눌러주세요", 12f, MUTE).apply { gravity = Gravity.CENTER }, lp(10f))
         if (floating) card.addView(PopDrag.handle(c, "━━━  끌어서 크기 조절  ━━━").apply { tag = "pop_size"; setPadding(0, dp(c, 10f), 0, 0) })
 
+        // v1.2.26: 가로 화면에서도 버튼이 잘리지 않게 — 버튼 위 내용(제목 · 현장 · 미리보기)만 넘치면 스크롤
+        run {
+            val start = if (floating) 1 else 0
+            val end = card.indexOfChild(btns)
+            if (end > start) {
+                val mid = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+                val moving = (start until end).map { card.getChildAt(it) }
+                moving.forEach { v -> val vlp = v.layoutParams; card.removeView(v); mid.addView(v, vlp) }
+                val reserve = dp(c, if (floating) 190f else 150f) // 버튼 · 안내 글 · 손잡이 · 여백
+                val ms = MaxScroll(c) {
+                    val avail = if (floating) PopDrag.bottomLimit(c) - PopDrag.topLimit(c) else c.resources.displayMetrics.heightPixels - dp(c, 40f)
+                    (avail - reserve).coerceAtLeast(dp(c, 90f))
+                }
+                ms.addView(mid)
+                card.addView(ms, start, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                scroll.isNestedScrollingEnabled = true
+            }
+        }
+
         if (floating) {
             card.setPadding(dp(c, 18f), dp(c, 8f), dp(c, 18f), dp(c, 10f))
             root.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

@@ -36,6 +36,16 @@ object PopDrag {
         val id = c.resources.getIdentifier(name, "dimen", "android")
         return if (id > 0) c.resources.getDimensionPixelSize(id) else dp(c, def)
     }
+    /** [v1.2.28] 전화팝업 · 콜백문자 창이 같이 떠 있으면 true → 안 겹치게 전화팝업은 위 절반, 콜백문자는 아래 절반 (누가 먼저 떴든) */
+    @Volatile var split = false
+    fun midY(c: Context) = topLimit(c) + (bottomLimit(c) - topLimit(c)) / 2
+    /** 창이 하나 뜨거나 닫힐 때마다 불러요 (화면 스레드) */
+    fun arrange(c: Context) {
+        val both = MemoPopup.shown() && CallbackPopup.shown()
+        split = both
+        MemoPopup.fit(c, both)
+        CallbackPopup.fit(c, both)
+    }
     fun topLimit(c: Context) = bar(c, "status_bar_height", 24f) + dp(c, 4f)
     fun bottomLimit(c: Context) = realH(c) - bar(c, "navigation_bar_height", 48f) - dp(c, 4f)
 

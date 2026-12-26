@@ -271,7 +271,8 @@ object MemoPopup {
         outer.addView(moveHandle)
         // v1.2.26: 가로 화면처럼 높이가 낮으면 손잡이 사이 내용(메모 + 콜백문자)만 스크롤 · 버튼이 화면 밖으로 잘리지 않게
         val mid = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        val midScroll = MaxScroll(c) { (PopDrag.bottomLimit(c) - PopDrag.topLimit(c) - dp(c, 90f)).coerceAtLeast(dp(c, 140f)) }
+        val midScroll = MaxScroll(c) { ((if (PopDrag.split) PopDrag.midY(c) else PopDrag.bottomLimit(c)) - PopDrag.topLimit(c) - dp(c, 90f)).coerceAtLeast(dp(c, 140f)) } // [v1.2.28] 콜백 창과 같이 뜨면 위 절반만
+        midScroll.tag = "pop_ms"
         midScroll.addView(mid)
         outer.addView(midScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         mid.addView(card)
@@ -426,6 +427,7 @@ object MemoPopup {
         attached.add(r)
         root = r
         CallbackPopup.raise(c) // [v1.2.27] 콜백문자 창이 먼저 떠 있으면 전화팝업 위로 다시 올려요 (가려지지 않게)
+        PopDrag.arrange(c) // [v1.2.28] 같이 뜨면 위 · 아래 절반씩 (안 겹치게)
         r.post { PopDrag.keepIn(c, r, p) } // 기억한 위치가 화면 밖이면 안으로
         render(c)
         startCountdown(c)
@@ -594,6 +596,19 @@ object MemoPopup {
         main.post { if (root != null) { saveDraft(c.applicationContext); close(c.applicationContext) } }
     }
 
+    /** [v1.2.28] 지금 전화팝업이 떠 있나 */
+    fun shown() = root != null
+    /** [v1.2.28] 콜백 창과 같이 뜨면 화면 위 절반에 (높이도 위 절반 안으로) · 혼자면 원래대로 */
+    fun fit(c: Context, both: Boolean) {
+        val r = root ?: return
+        val p = params ?: return
+        val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        if (both) p.y = PopDrag.topLimit(c)
+        r.findViewWithTag<View>("pop_ms")?.requestLayout()
+        runCatching { wm.updateViewLayout(r, p) }
+        r.post { PopDrag.keepIn(c, r, p) }
+    }
+
     fun close(c: Context) {
         stopCountdown()
         val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -602,6 +617,7 @@ object MemoPopup {
         val r = root ?: return
         runCatching { wm.removeView(r) }
         root = null; curKey = ""; curNum = ""; data = null; cbPart = null; memoPart = null; cardBox = null; cbPreview = null; bottomHandle = null
+        PopDrag.arrange(c) // [v1.2.28] 콜백 창만 남으면 다시 원래 크기로
     }
 
     /** 메모 [닫기]: 적던 메모는 저장하고 메모 부분만 닫음 (아래 콜백문자가 있으면 그건 남김) */

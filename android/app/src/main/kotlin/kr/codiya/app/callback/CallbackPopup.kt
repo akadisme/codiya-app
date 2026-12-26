@@ -41,6 +41,19 @@ object CallbackPopup {
     private var curParams: WindowManager.LayoutParams? = null
 
     /** [v1.2.27] 콜백문자 창을 맨 위로 — 전화팝업이 나중에 뜨면 콜백 창을 덮어서 (따로 뜨는 창은 나중에 뜬 게 위로 와요) · 화면 스레드에서 불러요 */
+    /** [v1.2.28] 지금 콜백 창이 떠 있나 */
+    fun shown() = current != null
+    /** [v1.2.28] 전화팝업과 같이 뜨면 화면 아래 절반에 (높이도 아래 절반 안으로) · 혼자면 원래대로 */
+    fun fit(c: Context, both: Boolean) {
+        val v = current ?: return
+        val p = curParams ?: return
+        val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        if (both) p.y = PopDrag.midY(c)
+        v.findViewWithTag<View>("pop_ms")?.requestLayout()
+        runCatching { wm.updateViewLayout(v, p) }
+        v.post { PopDrag.keepIn(c, v, p) }
+    }
+
     fun raise(c: Context) {
         val v = current ?: return
         val p = curParams ?: return
@@ -116,6 +129,7 @@ object CallbackPopup {
         root.post { PopDrag.keepIn(c, root, params) }
         current = root
         curParams = params
+        PopDrag.arrange(c) // [v1.2.28] 전화팝업과 같이 뜨면 위 · 아래 절반씩
         root.requestFocus()
     }
 
@@ -236,10 +250,11 @@ object CallbackPopup {
                 moving.forEach { v -> val vlp = v.layoutParams; card.removeView(v); mid.addView(v, vlp) }
                 val reserve = dp(c, if (floating) 190f else 150f) // 버튼 · 안내 글 · 손잡이 · 여백
                 val ms = MaxScroll(c) {
-                    val avail = if (floating) PopDrag.bottomLimit(c) - PopDrag.topLimit(c) else c.resources.displayMetrics.heightPixels - dp(c, 40f)
+                    val avail = if (floating) PopDrag.bottomLimit(c) - (if (PopDrag.split) PopDrag.midY(c) else PopDrag.topLimit(c)) else c.resources.displayMetrics.heightPixels - dp(c, 40f) // [v1.2.28] 전화팝업과 같이 뜨면 아래 절반만
                     (avail - reserve).coerceAtLeast(dp(c, 90f))
                 }
                 ms.addView(mid)
+                ms.tag = "pop_ms"
                 card.addView(ms, start, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 scroll.isNestedScrollingEnabled = true
             }
@@ -296,6 +311,7 @@ object CallbackPopup {
         if (current === v) {
             current = null
             curParams = null
+            PopDrag.arrange(v.context.applicationContext) // [v1.2.28] 전화팝업만 남으면 다시 원래 크기로
             if (sending) {
                 while (waiting.isNotEmpty()) { val f = waiting.removeFirst().second; Thread { runCatching { f() } }.start() }
             } else {

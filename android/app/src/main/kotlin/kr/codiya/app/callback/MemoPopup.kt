@@ -425,6 +425,7 @@ object MemoPopup {
         wm.addView(r, p)
         attached.add(r)
         root = r
+        CallbackPopup.raise(c) // [v1.2.27] 콜백문자 창이 먼저 떠 있으면 전화팝업 위로 다시 올려요 (가려지지 않게)
         r.post { PopDrag.keepIn(c, r, p) } // 기억한 위치가 화면 밖이면 안으로
         render(c)
         startCountdown(c)

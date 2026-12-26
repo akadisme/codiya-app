@@ -38,6 +38,15 @@ object CallbackPopup {
     private const val INK = 0xFF0F181D.toInt()
     private const val MUTE = 0xFF5B6870.toInt()
     private var current: View? = null
+    private var curParams: WindowManager.LayoutParams? = null
+
+    /** [v1.2.27] 콜백문자 창을 맨 위로 — 전화팝업이 나중에 뜨면 콜백 창을 덮어서 (따로 뜨는 창은 나중에 뜬 게 위로 와요) · 화면 스레드에서 불러요 */
+    fun raise(c: Context) {
+        val v = current ?: return
+        val p = curParams ?: return
+        val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        runCatching { wm.removeView(v); wm.addView(v, p) }
+    }
     // 아직 못 띄운 창 (통화 중 대기 전화): first = 창으로 띄우기, second = 알림줄로 보내기
     private val waiting = ArrayDeque<Pair<() -> Unit, () -> Unit>>()
 
@@ -106,6 +115,7 @@ object CallbackPopup {
         wm.addView(root, params)
         root.post { PopDrag.keepIn(c, root, params) }
         current = root
+        curParams = params
         root.requestFocus()
     }
 
@@ -285,6 +295,7 @@ object CallbackPopup {
         runCatching { wm.removeView(v) }
         if (current === v) {
             current = null
+            curParams = null
             if (sending) {
                 while (waiting.isNotEmpty()) { val f = waiting.removeFirst().second; Thread { runCatching { f() } }.start() }
             } else {

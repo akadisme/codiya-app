@@ -30,7 +30,7 @@ class CodiyaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const gold = Color(0xFF088F82);
     return MaterialApp(
-      title: '코디야',
+      title: isPopup ? '코디야 전화팝업' : '코디야',
       navigatorKey: navKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -63,7 +63,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     // 앱 켤 때 업데이트 확인 (강제 업데이트면 업데이트 전까지 사용 불가)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = navKey.currentState?.overlay?.context;
-      if (c != null) UpdateCheck.run(c, force: true);
+      if (c != null && !isPopup) UpdateCheck.run(c, force: true); // [v1.2.31] 스토어용은 업데이트를 구글 스토어가 해요
       Future.delayed(const Duration(seconds: 6), _maybeSetup);
     });
     _sub = PushService.instance.taps.stream.listen(_onTap);
@@ -115,7 +115,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       Future.delayed(const Duration(milliseconds: 400), _openPending); // 잠금을 풀고 돌아오면 누른 알림 화면으로
       final c = navKey.currentState?.overlay?.context;
-      if (c != null) UpdateCheck.run(c); // 다시 열 때도 (30분에 한 번)
+      if (c != null && !isPopup) UpdateCheck.run(c); // 다시 열 때도 (30분에 한 번)
       Future.delayed(const Duration(seconds: 3), _maybeSetup);
     }
   }
@@ -167,7 +167,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         content: const Text(
           '📞 전화팝업 — 전화가 오면 고객 이름 · 메모 · 지난 상담이 화면에 바로 떠요.\n\n'
           '💬 콜백문자 — 통화를 끊으면(못 받은 전화도) 정해 둔 문자가 자동으로 가요.\n\n'
-          '🤖 통화요약 — 에이닷 · 익시오 요약이 고객 메모에 자동으로 저장돼요.\n\n'
+          '${isPopup ? '' : '🤖 통화요약 — 에이닷 · 익시오 요약이 고객 메모에 자동으로 저장돼요.\n\n'}'
           '고객관리가 훨씬 편해져요. 1분이면 설정돼요.',
           style: TextStyle(height: 1.5),
         ),
@@ -242,7 +242,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         body: SafeArea(
           child: Stack(
             children: [
-              WebTab(key: _web, initialUrl: siteUrl, onAppLink: _appLink, onPageDone: _onPageDone),
+              WebTab(key: _web, initialUrl: isPopup ? popupHome : siteUrl, onAppLink: _appLink, onPageDone: _onPageDone),
               // v1.2.9 📞 통화목록: 받은·부재중·건 전화를 보고 번호를 눌러 메모 (메모는 고객 스토리에 저장 → PC에서도 보여요)
               if (Platform.isAndroid)
                 Positioned(

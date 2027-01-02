@@ -42,6 +42,18 @@ android {
         }
     }
 
+    // [v1.2.31] full = 지금 코디야 앱(서버에서 받는 APK) · popup = 구글 스토어용 '코디야 전화팝업' (전화팝업 + 콜백문자만)
+    flavorDimensions += "app"
+    productFlavors {
+        create("full") {
+            dimension = "app"
+        }
+        create("popup") {
+            dimension = "app"
+            applicationId = "kr.codiya.popup"
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = if (keystorePassword.isNotEmpty()) {

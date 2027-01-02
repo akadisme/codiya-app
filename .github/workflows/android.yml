@@ -70,8 +70,22 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           # 내려받기가 잠깐 실패해도 3번까지 다시 시도
-          for i in 1 2 3; do flutter build apk --release --build-number=${{ github.run_number }} && break; [ $i = 3 ] && exit 1; echo "다시 시도 $i"; sleep 30; done
-          for i in 1 2 3; do flutter build appbundle --release --build-number=${{ github.run_number }} && break; [ $i = 3 ] && exit 1; echo "다시 시도 $i"; sleep 30; done
+          for i in 1 2 3; do flutter build apk --release --flavor full --build-number=${{ github.run_number }} && break; [ $i = 3 ] && exit 1; echo "다시 시도 $i"; sleep 30; done
+          for i in 1 2 3; do flutter build appbundle --release --flavor full --build-number=${{ github.run_number }} && break; [ $i = 3 ] && exit 1; echo "다시 시도 $i"; sleep 30; done
+          cp build/app/outputs/flutter-apk/app-full-release.apk build/app/outputs/flutter-apk/app-release.apk
+          mkdir -p build/app/outputs/bundle/release && cp build/app/outputs/bundle/fullRelease/app-full-release.aab build/app/outputs/bundle/release/app-release.aab
+
+      # [v1.2.31] 구글 스토어용 '코디야 전화팝업' (kr.codiya.popup) — Firebase 파일에 이 앱이 등록돼 있을 때만 만들어요
+      - name: 스토어용 코디야 전화팝업 만들기
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if grep -q '"kr.codiya.popup"' android/app/google-services.json; then
+            for i in 1 2 3; do flutter build appbundle --release --flavor popup --build-number=${{ github.run_number }} && break; [ $i = 3 ] && exit 1; echo "다시 시도 $i"; sleep 30; done
+            cp build/app/outputs/bundle/popupRelease/app-popup-release.aab /tmp/codiya-popup.aab
+          else
+            echo "::notice::Firebase 파일(GOOGLE_SERVICES_JSON)에 kr.codiya.popup 앱이 아직 없어서 스토어용은 건너뛰었어요"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -87,6 +101,7 @@ jobs:
           VER=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
           mkdir -p /tmp/out && cp build/app/outputs/flutter-apk/app-release.apk /tmp/out/codiya-app.apk
           cp build/app/outputs/bundle/release/app-release.aab /tmp/out/codiya-app.aab
+          [ -f /tmp/codiya-popup.aab ] && cp /tmp/codiya-popup.aab /tmp/out/codiya-popup.aab || true
           cd /tmp/out
           printf '{"version":"%s","build":%s,"date":"%s"}\n' "$VER" "${{ github.run_number }}" "$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')" > version.json
           git init -q -b builds

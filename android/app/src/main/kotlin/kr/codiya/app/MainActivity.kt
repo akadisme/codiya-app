@@ -47,7 +47,7 @@ class MainActivity : FlutterActivity() {
             Manifest.permission.SEND_SMS)
         if (Build.VERSION.SDK_INT >= 26) want.add(Manifest.permission.ANSWER_PHONE_CALLS)
         if (Build.VERSION.SDK_INT >= 33) want.add(Manifest.permission.POST_NOTIFICATIONS)
-        val need = want.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        val need = want.filter { Flavor.declared(this, it) && checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED } // [v1.2.31] 스토어용에 없는 권한은 안 물어봄
         if (need.isEmpty()) { afterPerms(); return }
         requestPermissions(need.toTypedArray(), 7732)
     }
@@ -195,7 +195,7 @@ class MainActivity : FlutterActivity() {
                 "requestMemo" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         val perms = mutableListOf(Manifest.permission.READ_CALL_LOG)
-                        if (Build.VERSION.SDK_INT >= 26) perms.add(Manifest.permission.ANSWER_PHONE_CALLS) // 메모 화면 [📞 전화 받기]
+                        if (Build.VERSION.SDK_INT >= 26 && Flavor.declared(this, Manifest.permission.ANSWER_PHONE_CALLS)) perms.add(Manifest.permission.ANSWER_PHONE_CALLS) // 메모 화면 [📞 전화 받기]
                         requestPermissions(perms.toTypedArray(), 7703)
                     }
                     result.success(true)
@@ -271,11 +271,13 @@ class MainActivity : FlutterActivity() {
         val phone = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         val noti = NotificationManagerCompat.from(this).areNotificationsEnabled()
         val cfg = CallbackStore.cachedConfig(this)
+        val pop = Flavor.popup(this) // [v1.2.31] 스토어용: 통화요약 · PC 문자 · 연락처는 없는 기능 → 켜진 것으로 봐서 설정 안내에 안 나오게
         return mapOf(
+            "popup" to pop,
             "supported" to (sdk >= Build.VERSION_CODES.Q),
             "role" to role, "phone" to phone, "notify" to noti,
             "calllog" to (checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED),
-            "summary" to kr.codiya.app.callback.SummaryListener.enabled(this),
+            "summary" to (pop || kr.codiya.app.callback.SummaryListener.enabled(this)),
             "rec" to (kr.codiya.app.callback.Rec.on(this) && kr.codiya.app.callback.Rec.allowed(this)),
             "mic" to (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED),
             "memo" to (cfg?.optBoolean("memo", false) ?: false),
@@ -287,9 +289,9 @@ class MainActivity : FlutterActivity() {
             "phone_state" to CallbackStore.phoneState(this),
             "diag" to (CallbackStore.prefs(this).getString("diag", "") ?: ""),
             "templates" to (cfg?.optJSONArray("templates")?.length() ?: 0),
-            "psms" to (kr.codiya.app.callback.PsmsService.on(this) && kr.codiya.app.callback.PsmsService.allowed(this)),
+            "psms" to (pop || (kr.codiya.app.callback.PsmsService.on(this) && kr.codiya.app.callback.PsmsService.allowed(this))),
             "auto" to (cfg?.optBoolean("auto", false) ?: false),
-            "contacts" to (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED),
+            "contacts" to (pop || checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED),
             "sms" to kr.codiya.app.callback.PsmsService.allowed(this),
             "setup_done" to CallbackStore.prefs(this).getBoolean("setup_done", false),
         )

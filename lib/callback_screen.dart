@@ -136,12 +136,12 @@ class _CallbackScreenState extends State<CallbackScreen> with WidgetsBindingObse
                     : '아래 기능이 한 번에 연결돼요. 버튼을 누르고 뜨는 창마다 [허용]만 눌러 주세요.',
             style: const TextStyle(color: Color(0xFF5B6870), fontSize: 13.5, height: 1.5)),
         const SizedBox(height: 14),
-        _feat('📞', '전화팝업', '전화가 울리면 누구인지 · 지난 메모를 먼저 보여줘요. 휴대폰에 저장된 이름이 먼저 떠요.',
+        _feat('📞', '전화팝업', isPopup ? '전화가 울리면 누구인지 · 지난 메모를 먼저 보여줘요.' : '전화가 울리면 누구인지 · 지난 메모를 먼저 보여줘요. 휴대폰에 저장된 이름이 먼저 떠요.',
             _role && _phone && _s['calllog'] == true && _s['contacts'] == true),
         _feat('📨', '콜백문자', '통화가 끝나면 골라 보내는 문자 창이 떠요. (내 문자앱으로 나가요)', _overlay),
-        _feat('🤖', '통화요약 자동 저장', '에이닷 · 익시오 · 갤럭시 AI 통화요약이 오면 방금 통화한 고객 메모에 자동으로 저장해요. (요약 알림만 읽어요)', _s['summary'] == true),
-        _feat('📤', 'PC 문자 발송', 'PC 코디야에서 보낸 문자를 이 휴대폰 문자로 보내요. (문자비 0원)', _s['psms'] == true),
-        _feat('🔔', '알림', '통화요약 도착 · 고객센터 답변 알림을 받아요.', _notify),
+        if (!isPopup) _feat('🤖', '통화요약 자동 저장', '에이닷 · 익시오 · 갤럭시 AI 통화요약이 오면 방금 통화한 고객 메모에 자동으로 저장해요. (요약 알림만 읽어요)', _s['summary'] == true),
+        if (!isPopup) _feat('📤', 'PC 문자 발송', 'PC 코디야에서 보낸 문자를 이 휴대폰 문자로 보내요. (문자비 0원)', _s['psms'] == true),
+        _feat('🔔', '알림', isPopup ? '고객센터 답변 · 공지 알림을 받아요.' : '통화요약 도착 · 고객센터 답변 알림을 받아요.', _notify),
         if (!_ready) ...[
           const SizedBox(height: 6),
           const Text(
@@ -226,7 +226,7 @@ class _CallbackScreenState extends State<CallbackScreen> with WidgetsBindingObse
           '🪟 허용하기', coral, () => CallbackBridge.call('requestOverlay'));
     }
     if (_s['calllog'] != true || _s['contacts'] != true) {
-      add('📒 통화 기록 · 연락처', '이걸 허용해야 전화팝업에 고객 메모와 저장된 이름이 보여요.', '📒 허용하기', gold, () async {
+      add(isPopup ? '📒 통화 기록' : '📒 통화 기록 · 연락처', isPopup ? '이걸 허용해야 주소록에 저장된 번호에서 온 전화도 전화팝업에 고객 메모가 보여요.' : '이걸 허용해야 전화팝업에 고객 메모와 저장된 이름이 보여요.', '📒 허용하기', gold, () async {
         await CallbackBridge.call('requestMemo');
         await Future.delayed(const Duration(milliseconds: 600));
         final s = await CallbackBridge.status();

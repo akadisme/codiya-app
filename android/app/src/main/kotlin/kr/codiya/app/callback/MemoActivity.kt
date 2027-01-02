@@ -192,7 +192,7 @@ open class MemoActivity : Activity() {
         }
         btn("닫기", round(Color.WHITE, 12f), 0xFF3B4850.toInt(), 1f) { saveDraft(); finish() }
         if (full) btn("💾 저장", grad(GOLD2, GOLD, 12f), Color.WHITE, 1.3f) { save() }
-        else if (ringing()) answerBtn = btn("📞 전화 받기", grad(0xFF37C495.toInt(), 0xFF21A67A.toInt(), 12f), Color.WHITE, 1.3f) { answer() }
+        else if (ringing() && kr.codiya.app.Flavor.declared(this, Manifest.permission.ANSWER_PHONE_CALLS)) answerBtn = btn("📞 전화 받기", grad(0xFF37C495.toInt(), 0xFF21A67A.toInt(), 12f), Color.WHITE, 1.3f) { answer() }
         card.addView(btns, lp(10f))
         if (full) card.addView(tv("━━━  끌어서 크기 조절  ━━━", 12f, 0xFF7A8A90.toInt(), true).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(10f), 0, dp(2f))

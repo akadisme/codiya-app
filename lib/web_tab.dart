@@ -96,7 +96,7 @@ class WebTabState extends State<WebTab> {
     try {
       ver = (await PackageInfo.fromPlatform()).version;
     } catch (_) {}
-    await _c.setUserAgent('${ua ?? ''}${ver.isEmpty ? appUserAgentSuffix : ' CodiyaApp/$ver'}');
+    await _c.setUserAgent('${ua ?? ''}${ver.isEmpty ? appUserAgentSuffix : ' CodiyaApp/$ver'}${isPopup ? ' CodiyaPopup' : ''}'); // [v1.2.31] 스토어용 표시
     await _c.loadRequest(Uri.parse(widget.initialUrl));
   }
 
@@ -150,12 +150,27 @@ class WebTabState extends State<WebTab> {
 
   static const _inside = {'http', 'https', 'about', 'data', 'blob', 'javascript'};
 
+  /// [v1.2.31] 스토어용 앱에서 열 수 있는 코디야 주소
+  static bool _popupOk(Uri u) {
+    final p = u.path;
+    if (u.host == 'api.codiya.kr') return true;
+    const ok = ['/bbs/login', '/bbs/logout', '/bbs/register', '/bbs/password', '/bbs/member_confirm', '/bbs/member_leave', '/bbs/content.php',
+      '/plugin/', '/auth2/', '/appapi/', '/my/app_setting.php', '/my/template', '/my/setting.php', '/my/connect.php', '/my/solapi_connect.php'];
+    for (final x in ok) { if (p.startsWith(x)) return true; }
+    return false;
+  }
+
   NavigationDecision _decide(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null) return NavigationDecision.prevent;
     // 앱 받기(apk · app.html)는 앱 화면 안에서 내려받을 수 없어서 바깥 인터넷(크롬 등)으로
     if ((uri.scheme == 'http' || uri.scheme == 'https') && (uri.path.toLowerCase().endsWith('.apk') || uri.path.endsWith('/app.html'))) {
       _openExternal(url);
+      return NavigationDecision.prevent;
+    }
+    // [v1.2.31] 스토어용: 코디야 안에서는 로그인 · 콜백문자 · 전화팝업 화면만 (다른 메뉴는 콜백문자 설정으로)
+    if (isPopup && (uri.scheme == 'http' || uri.scheme == 'https') && (uri.host == 'codiya.kr' || uri.host.endsWith('.codiya.kr')) && !_popupOk(uri)) {
+      load(popupHome);
       return NavigationDecision.prevent;
     }
     if (_inside.contains(uri.scheme)) return NavigationDecision.navigate;

@@ -1,0 +1,21 @@
+<!-- [v1.2.31] 구글 스토어용 '코디야 전화팝업' (kr.codiya.popup): 전화팝업 + 콜백문자만
+     · 문자 직접 보내기(PC 문자) · 통화녹음/통화요약 · 연락처 · 전화 받기 권한과 그 기능은 빼요 (구글 심사 제한 권한) -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+
+    <application android:label="코디야 전화팝업" tools:replace="android:label">
+        <service android:name=".callback.PsmsService" tools:node="remove" />
+        <activity android:name=".callback.PsmsActivity" tools:node="remove" />
+        <service android:name=".callback.SummaryListener" tools:node="remove" />
+        <activity android:name=".callback.MemoShareActivity" tools:node="remove" />
+    </application>
+</manifest>

@@ -36,9 +36,19 @@ object CallbackNotifier {
     }
 
     /** 백그라운드에서 호출 */
+    /** [v1.2.30] 같은 번호로 1분 안에 또 불리면 false → 콜백 창이 두 번(닫으면 또) 뜨지 않게 */
+    private val lastCall = HashMap<String, Long>()
+    @Synchronized private fun firstFor(num: String): Boolean {
+        val now = System.currentTimeMillis()
+        val prev = lastCall[num] ?: 0L
+        lastCall[num] = now
+        return now - prev > 60_000L
+    }
+
     fun afterCall(c: Context, num: String, missed: Boolean, test: Boolean = false) {
         val head = (if (test) "테스트" else if (missed) "부재중" else "통화 끝남") + " " + CallbackStore.mask(num)
         val cfg = if (test) CallbackStore.fetchConfig(c) else CallbackStore.configForCall(c) // [v1.2.24] 미리 받아 둔 설정으로 바로
+        if (!test && !firstFor(num)) { CallbackStore.diag(c, "$head · 같은 통화로 또 불려서 건너뜀 (한 번만)"); return } // [v1.2.30]
         if (cfg == null) { CallbackStore.diag(c, "$head · 설정을 못 불러옴 (인터넷 확인 후 앱을 한 번 열어주세요)"); return }
         if (!cfg.optBoolean("linked", true)) { CallbackStore.diag(c, "$head · 홈페이지 로그인이 연결 안 됨 (앱에서 로그인해주세요)"); return }
         if (cfg.has("allowed") && !cfg.optBoolean("allowed")) { CallbackStore.diag(c, "$head · 광고계정 이관 해지로 사용 중지"); return }

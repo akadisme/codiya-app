@@ -62,6 +62,8 @@ object CallbackPopup {
     }
     // 아직 못 띄운 창 (통화 중 대기 전화): first = 창으로 띄우기, second = 알림줄로 보내기
     private val waiting = ArrayDeque<Pair<() -> Unit, () -> Unit>>()
+    private val waitNums = ArrayList<String>() // [v1.2.30] 줄 서 있는 번호
+    private var curNum = ""
 
     /** '다른 앱 위에 표시' 허용 여부: 일부 휴대폰(안드로이드 16 등)은 켜 놓아도 false 라서 시스템 기록(AppOps)도 같이 봄 */
     fun canShow(c: Context): Boolean {
@@ -93,8 +95,12 @@ object CallbackPopup {
 
     private fun add(c: Context, num: String, missed: Boolean, list: List<JSONObject>, hint: Boolean, fallback: () -> Unit) {
         val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        // [v1.2.30] 같은 번호 창이 이미 떠 있거나 줄 서 있으면 또 만들지 않음 (닫으면 같은 창이 또 뜨던 것)
+        if (current != null && curNum == num) return
+        if (waitNums.contains(num)) return
         if (current != null) { // 이미 창이 떠 있으면 닫힌 뒤에 차례로
-            waiting.addLast(Pair({ runCatching { add(c, num, missed, list, hint, fallback) }; Unit }, fallback))
+            waitNums.add(num)
+            waiting.addLast(Pair({ waitNums.remove(num); runCatching { add(c, num, missed, list, hint, fallback) }; Unit }, { waitNums.remove(num); fallback() }))
             return
         }
         lateinit var root: View
@@ -130,6 +136,7 @@ object CallbackPopup {
         root.post { PopDrag.keepIn(c, root, params) }
         current = root
         curParams = params
+        curNum = num
         PopDrag.arrange(c) // [v1.2.28] 전화팝업과 같이 뜨면 위 · 아래 절반씩
         root.requestFocus()
     }
@@ -312,6 +319,7 @@ object CallbackPopup {
         if (current === v) {
             current = null
             curParams = null
+            curNum = ""
             PopDrag.arrange(v.context.applicationContext) // [v1.2.28] 전화팝업만 남으면 다시 원래 크기로
             if (sending) {
                 while (waiting.isNotEmpty()) { val f = waiting.removeFirst().second; Thread { runCatching { f() } }.start() }

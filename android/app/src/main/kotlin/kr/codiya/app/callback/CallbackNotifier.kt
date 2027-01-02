@@ -62,6 +62,8 @@ object CallbackNotifier {
 
         // '다른 앱 위에 표시' 권한이 있으면 화면 가운데 창으로, 없으면 알림줄로
         // 같은 번호 전화팝업이 떠 있으면 그 아래에 붙여서 한 화면으로 (메모 쓰고 바로 보내기)
+        // [v1.2.29] 전화팝업이 뜨는 중이면 잠깐(최대 1.5초) 기다렸다가 그 다음에 띄움 → 콜백 창을 다시 올리느라 깜빡이지 않게
+        run { var w = 0; while (MemoPopup.expecting && !MemoPopup.shown() && w < 1500) { Thread.sleep(50); w += 50 } }
         if (MemoPopup.attachCallback(c, num, missed, ordered, hasHint)) { CallbackStore.diag(c, "$head · ✅ 전화팝업 아래에 콜백문자"); return }
         val fallback = { notifyBar(c, num, missed, ordered, hasHint) }
         if (CallbackPopup.canShow(c) && CallbackPopup.show(c, num, missed, ordered, hasHint, fallback)) { CallbackStore.diag(c, "$head · ✅ 확인 창 띄움"); return }

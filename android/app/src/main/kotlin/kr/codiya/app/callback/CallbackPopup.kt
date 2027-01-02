@@ -125,6 +125,7 @@ object CallbackPopup {
         root.findViewWithTag<View>("pop_move")?.setOnTouchListener(PopDrag.moveListener(c, root, params, "cbpop"))
         root.findViewWithTag<View>("pop_size")?.setOnTouchListener(PopDrag.sizeListener(c, root, params, "cbpop_prev",
             { root.findViewWithTag<View>("pop_prev") }, 60f, 0.5f))
+        if (MemoPopup.shown()) { PopDrag.split = true; params.y = PopDrag.midY(c) } // [v1.2.29] 전화팝업이 떠 있으면 처음부터 아래 절반에 (떴다가 옮겨지지 않게)
         wm.addView(root, params)
         root.post { PopDrag.keepIn(c, root, params) }
         current = root

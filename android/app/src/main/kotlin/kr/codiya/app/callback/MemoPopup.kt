@@ -208,6 +208,8 @@ object MemoPopup {
     }
 
     /** 통화가 끝났을 때: 그 번호 전화팝업을 띄움 (지난 메모 + 새로 쓰기). 못 띄우면 알림을 그대로 둠 */
+    /** [v1.2.29] 통화가 끝나 전화팝업을 띄우는 중인지 — 콜백 창이 잠깐 기다렸다가 전화팝업 다음에 떠요 (두 번 뜨는 것처럼 깜빡이지 않게) */
+    @Volatile var expecting = false
     fun onCallEnd(c: Context) {
         val app = c.applicationContext
         var num = pendNum; var key = pendKey
@@ -225,9 +227,11 @@ object MemoPopup {
             CallbackStore.diag(app, "☎ 통화 끝 " + CallbackStore.mask(num) + " · 🔕 전화팝업 사용 안함 번호")
             return
         }
+        expecting = true
         main.post {
-            if (curKey == key && root != null) { MemoNotify.cancel(app); load(app, num, key, call = false); return@post }
+            if (curKey == key && root != null) { expecting = false; MemoNotify.cancel(app); load(app, num, key, call = false); return@post }
             val ok = runCatching { show(app, num, key) }
+            expecting = false
             if (ok.isSuccess) {
                 MemoNotify.cancel(app)
                 CallbackStore.diag(app, "☎ 통화 끝 " + CallbackStore.mask(num) + " · ✅ 전화팝업 띄움")
@@ -423,6 +427,7 @@ object MemoPopup {
         memoEt?.setOnTouchListener(focusOn)
         nameEt?.setOnTouchListener(focusOn)
 
+        if (CallbackPopup.shown()) { PopDrag.split = true; p.y = PopDrag.topLimit(c) } // [v1.2.29] 콜백 창이 떠 있으면 처음부터 위 절반에
         wm.addView(r, p)
         attached.add(r)
         root = r

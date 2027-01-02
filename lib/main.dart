@@ -164,7 +164,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       context: c,
       builder: (ctx) => AlertDialog(
         title: const Text('📞 전화팝업 · 콜백문자 설정이 아직이에요'),
-        content: const Text(
+        content: Text(
           '📞 전화팝업 — 전화가 오면 고객 이름 · 메모 · 지난 상담이 화면에 바로 떠요.\n\n'
           '💬 콜백문자 — 통화를 끊으면(못 받은 전화도) 정해 둔 문자가 자동으로 가요.\n\n'
           '${isPopup ? '' : '🤖 통화요약 — 에이닷 · 익시오 요약이 고객 메모에 자동으로 저장돼요.\n\n'}'
